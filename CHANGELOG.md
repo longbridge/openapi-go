@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **`SignalContext.Signals` and `SignalContext.Signal` refuse Longbridge Hong Kong accounts** — signals are not offered to Hong Kong users, so for them both methods now return `*http.HongKongRestrictedError` (message `signals are not available for Longbridge Hong Kong accounts (<path>)`) without sending the request. A user is a Hong Kong user when the access token's account channel (read as by `http.Client.AccountChannelCtx`) is `lb` or `lb_hk` (case-insensitive, surrounding spaces ignored), when the token names no channel, or when it is not a decodable JWT. Other channels (`lb_papertrading`, `lb_sg`, `lbsg`, `lbus`, `lb_us`, ...) are unaffected, and so is `SecurityFacts`. New in `http`: `HongKongRestrictedError` (`Feature`, `Path`, `AccountChannel`), `IsHongKongAccountChannel(channel)` and `Client.CheckNotHongKongCtx(ctx, feature, path)`. The `account_channel` sent by the account routes is unchanged
+
 ## [v0.32.0] - 2026-11-27
 
 ### Added
