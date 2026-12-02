@@ -27,9 +27,6 @@ type SignalContext struct {
 	httpClient *httplib.Client
 }
 
-// signalsFeature names the signal APIs in *http.HongKongRestrictedError.
-const signalsFeature = "signals"
-
 // NewFromCfg creates a SignalContext from a *config.Config.
 func NewFromCfg(cfg *config.Config) (*SignalContext, error) {
 	httpClient, err := httplib.NewFromCfg(cfg)
@@ -53,13 +50,11 @@ func NewFromEnv() (*SignalContext, error) {
 // Signals are not available for Longbridge Hong Kong accounts: when the access
 // token's account channel is "lb" or "lb_hk", names no channel, or cannot be
 // decoded, the call returns *http.HongKongRestrictedError without sending the
-// request.
+// request. The check is made by the underlying http.Client for every
+// /v1/signals path, so calling it through Client.Get is refused as well.
 //
 // Path: GET /v1/signals
 func (c *SignalContext) Signals(ctx context.Context, opts *SignalsOptions) (*SignalsResponse, error) {
-	if err := c.httpClient.CheckNotHongKongCtx(ctx, signalsFeature, "/v1/signals"); err != nil {
-		return nil, fmt.Errorf("signal: signals: %w", err)
-	}
 	var raw jsontypes.SignalsResponse
 	if err := c.httpClient.Get(ctx, "/v1/signals", opts.Values(), &raw); err != nil {
 		return nil, fmt.Errorf("signal: signals: %w", err)
@@ -81,9 +76,6 @@ func (c *SignalContext) Signals(ctx context.Context, opts *SignalsOptions) (*Sig
 //
 // Path: GET /v1/signals/{signal_id}
 func (c *SignalContext) Signal(ctx context.Context, signalID string) (*Signal, error) {
-	if err := c.httpClient.CheckNotHongKongCtx(ctx, signalsFeature, "/v1/signals/{signal_id}"); err != nil {
-		return nil, fmt.Errorf("signal: signal: %w", err)
-	}
 	var raw jsontypes.SignalResponse
 	path := "/v1/signals/" + url.PathEscape(signalID)
 	if err := c.httpClient.Get(ctx, path, url.Values{}, &raw); err != nil {
