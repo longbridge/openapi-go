@@ -257,6 +257,11 @@ func (c *Client) buildRequest(ctx context.Context, method, path string, queryPar
 	if err != nil {
 		return nil, nil, err
 	}
+	// Check the URL actually requested, not just the path as passed: a path
+	// such as ":443/v1/signals" only reaches /v1/signals once appended.
+	if err = c.checkRequestURL(ctx, path, req.URL); err != nil {
+		return nil, nil, err
+	}
 
 	appKey := c.opts.AppKey
 	accessToken := c.opts.AccessToken
@@ -359,6 +364,10 @@ func decodeAPIResponse(httpResp *nhttp.Response, rb []byte) (*apiResponse, error
 // A Longbridge Hong Kong account (see IsHongKongAccountChannel) calling
 // /v1/signals or a path under it gets *HongKongRestrictedError without the
 // request being sent; Get, Post, Put, Delete and CallSSE apply the same rule.
+// The rule is applied both to path as passed and to the URL actually built
+// from it. A path that does not start with '/', or that changes the base
+// URL's scheme, user info, host or port once appended to it, gets
+// *InvalidRequestPathError, for every account.
 func (c *Client) Call(ctx context.Context, method, path string, queryParams interface{}, body interface{}, resp interface{}, ropts ...RequestOption) (err error) {
 	if err := c.checkSignalsAccess(ctx, path); err != nil {
 		return err

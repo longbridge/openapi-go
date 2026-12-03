@@ -2,9 +2,13 @@ package http
 
 import (
 	"context"
+	"net/url"
 	"path"
 	"strings"
 )
+
+// signalsRefusedMessage is the message of every HongKongRestrictedError.
+const signalsRefusedMessage = "signals are not available for this account. There is no alternative; do not retry."
 
 // HongKongRestrictedError is returned, before any request is sent, when a
 // Longbridge Hong Kong account (see IsHongKongAccountChannel) calls a signal
@@ -12,17 +16,34 @@ import (
 // signal.SignalContext or directly through Client.Get, Call or CallSSE.
 type HongKongRestrictedError struct {
 	// Path is the request path as passed by the caller, e.g.
-	// "/v1/signals/sign_1".
+	// "/v1/signals/sign_1". It is kept out of Error, as it may hold control
+	// characters.
 	Path string
 	// AccountChannel is the account channel read from the access token: "" when
 	// the token is not a decodable JWT, "lb" when it names no channel.
 	AccountChannel string
 }
 
-// Error returns e.g. "signals are not available for this account; there is no
-// alternative, do not retry (/v1/signals/sign_1)".
+// Error returns "signals are not available for this account. There is no
+// alternative; do not retry.", whatever the path.
 func (e *HongKongRestrictedError) Error() string {
-	return "signals are not available for this account; there is no alternative, do not retry (" + e.Path + ")"
+	return signalsRefusedMessage
+}
+
+// InvalidRequestPathError is returned, for every account and before any
+// request is sent, when the path passed to Client.Get, Post, Put, Delete,
+// Call or CallSSE does not start with '/', or when appending it to the
+// configured base URL would change that URL's scheme, user info, host or port
+// (e.g. ":443/v1/x" or "@other.host/v1/x") or leave its path.
+type InvalidRequestPathError struct {
+	// Path is the request path as passed by the caller. It is kept out of
+	// Error, as it may hold control characters.
+	Path string
+}
+
+// Error returns a fixed message that does not include the path.
+func (e *InvalidRequestPathError) Error() string {
+	return "invalid request path: it must start with '/' and must not change the scheme, user info, host or port of the base URL"
 }
 
 // IsHongKongAccountChannel reports whether an account channel, as returned by
@@ -135,7 +156,8 @@ func unhex(c byte) byte {
 // IsHongKongAccountChannel), whatever the path, and nil otherwise. An error
 // from obtaining an OAuth session's token is returned as is. signal.SignalContext
 // calls it before every signal request; Call and CallSSE call it for every
-// path that isSignalsPath matches.
+// path that isSignalsPath matches, and for every request whose built URL is a
+// signal path (see checkRequestURL).
 func (c *Client) CheckSignalsAllowedCtx(ctx context.Context, path string) error {
 	channel, err := c.AccountChannelCtx(ctx)
 	if err != nil {
@@ -147,11 +169,69 @@ func (c *Client) CheckSignalsAllowedCtx(ctx context.Context, path string) error 
 	return nil
 }
 
-// checkSignalsAccess applies CheckSignalsAllowedCtx to signal API paths only,
-// so the token is read only for them.
+// checkSignalsAccess checks the path passed to Call or CallSSE before the
+// request is built: it returns *InvalidRequestPathError when the path does not
+// start with '/', and applies CheckSignalsAllowedCtx when isSignalsPath
+// matches it, so the token is read only for signal paths. The request built
+// from the path is checked again by checkRequestURL.
 func (c *Client) checkSignalsAccess(ctx context.Context, p string) error {
+	if !strings.HasPrefix(p, "/") {
+		return &InvalidRequestPathError{Path: p}
+	}
 	if !isSignalsPath(p) {
 		return nil
 	}
 	return c.CheckSignalsAllowedCtx(ctx, p)
+}
+
+// checkRequestURL checks the URL actually requested, u, built by appending
+// the caller's path p to the base URL. It returns *InvalidRequestPathError
+// when u's scheme, user info, host or port differs from the base URL's, or
+// when u's path does not start with the base URL's path. It then applies
+// CheckSignalsAllowedCtx (with p as the error's Path) when u's path, taken
+// both whole and relative to the base URL's path, is a signal path: either by
+// isSignalsURLPath or by isSignalsPath.
+func (c *Client) checkRequestURL(ctx context.Context, p string, u *url.URL) error {
+	base, err := url.Parse(c.opts.URL)
+	if err != nil {
+		return err
+	}
+	if !sameOrigin(base, u) {
+		return &InvalidRequestPathError{Path: p}
+	}
+	escaped := u.EscapedPath()
+	basePath := strings.TrimSuffix(base.EscapedPath(), "/")
+	if !strings.HasPrefix(escaped, basePath) {
+		return &InvalidRequestPathError{Path: p}
+	}
+	for _, x := range []string{escaped, strings.TrimPrefix(escaped, basePath)} {
+		if isSignalsURLPath(x) || isSignalsPath(x) {
+			return c.CheckSignalsAllowedCtx(ctx, p)
+		}
+	}
+	return nil
+}
+
+// sameOrigin reports whether u has the scheme, user info, host and port of
+// base (scheme and host compared case-insensitively) and no opaque part.
+func sameOrigin(base, u *url.URL) bool {
+	if u.Opaque != "" || !strings.EqualFold(u.Scheme, base.Scheme) || !strings.EqualFold(u.Host, base.Host) {
+		return false
+	}
+	if (u.User == nil) != (base.User == nil) {
+		return false
+	}
+	return u.User == nil || u.User.String() == base.User.String()
+}
+
+// isSignalsURLPath reports whether an escaped URL path, once percent-decoded
+// and compared case-insensitively, is /v1/signals or starts with
+// /v1/signals/.
+func isSignalsURLPath(escaped string) bool {
+	p, err := url.PathUnescape(escaped)
+	if err != nil {
+		p = lenientUnescape(escaped)
+	}
+	p = strings.ToLower(p)
+	return p == signalsPrefix || strings.HasPrefix(p, signalsPrefix+"/")
 }
