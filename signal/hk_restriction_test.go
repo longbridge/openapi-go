@@ -64,6 +64,12 @@ func TestSignalsRefusedForHongKongAccounts(t *testing.T) {
 			t.Errorf("%s: Signal error path = %q, want the real signal ID", name, hk.Path)
 		}
 
+		for _, id := range []string{"x/../..", "x%2F..%2F.."} {
+			if _, err := sctx.Signal(ctx, id); !errors.As(err, &hk) {
+				t.Errorf("%s: Signal(%q) err = %v, want *http.HongKongRestrictedError", name, id, err)
+			}
+		}
+
 		if n := atomic.LoadInt32(hits); n != 0 {
 			t.Errorf("%s: %d requests sent, want 0", name, n)
 		}

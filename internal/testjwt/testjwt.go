@@ -55,3 +55,34 @@ func Allowed() map[string]string {
 		"hk_m_ prefixed lb_sg":     "hk_m_" + Token(`{"ac":"lb_sg"}`),
 	}
 }
+
+// RefusedPaths are request paths that must be treated as signal API paths.
+func RefusedPaths() []string {
+	return []string{
+		"/v1/signals",
+		"/v1/./signals",
+		"//v1/signals",
+		"/v1/signals/",
+		"/v1/%73ignals",
+		"/v1/signals?x=1",
+		"/v1/signals/abc",
+		"/v1/signals/x%2F..%2F..",
+		"/v1%2Fsignals",
+		"/v1/signals%2F",
+		"/v1%5Csignals",
+		`/v1\signals`,
+		"/v1/sig\tnals",
+		"/V1/SIGNALS",
+		"/v1/signals;x=1",
+	}
+}
+
+// AllowedPaths are request paths that are not signal API paths.
+func AllowedPaths() []string {
+	return []string{
+		"/v1/signalsx",
+		"/v2/signals",
+		"/v1/quote/signals",
+		"/v1/security_facts?q=signals",
+	}
+}

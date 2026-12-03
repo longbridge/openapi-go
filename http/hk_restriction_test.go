@@ -47,28 +47,16 @@ func TestAccountChannelLenientBase64(t *testing.T) {
 }
 
 func TestIsSignalsPath(t *testing.T) {
-	for p, want := range map[string]bool{
-		"/v1/signals":              true,
-		"/v1/signals/":             true,
-		"/v1/signals/abc":          true,
-		"/v1/./signals":            true,
-		"//v1/signals":             true,
-		"/v1//signals":             true,
-		"/v1/%73ignals":            true,
-		"/v1/%2573ignals":          true,
-		"/v1/signals?x=1":          true,
-		"/v1/signals#frag":         true,
-		"/v1/foo/../signals":       true,
-		"/V1/Signals":              true,
-		"v1/signals":               true,
-		"/v1/security_facts":       false,
-		"/v1/facts/security_facts": false,
-		"/v1/signalsx":             false,
-		"/v2/signals":              false,
-		"/v1/quote/signals":        false,
-	} {
-		if got := isSignalsPath(p); got != want {
-			t.Errorf("isSignalsPath(%q) = %v, want %v", p, got, want)
+	for _, p := range append(testjwt.RefusedPaths(),
+		"/v1//signals", "/v1/%2573ignals", "/v1/signals#frag", "/v1/foo/../signals",
+		"v1/signals", "/v1/signals%3Fx", "/v1/%zz/../signals", "/v1/sig%0Anals") {
+		if !isSignalsPath(p) {
+			t.Errorf("isSignalsPath(%q) = false, want true", p)
+		}
+	}
+	for _, p := range append(testjwt.AllowedPaths(), "/v1/facts/security_facts", "/v1/security_facts") {
+		if isSignalsPath(p) {
+			t.Errorf("isSignalsPath(%q) = true, want false", p)
 		}
 	}
 }
@@ -91,7 +79,9 @@ func newCountingClient(t *testing.T, token string) (*Client, *int32) {
 	return c, &hits
 }
 
-var signalPaths = []string{
+// cleanSignalPaths are signal paths a request can be built for (no control
+// characters), used to show other channels still reach the server.
+var cleanSignalPaths = []string{
 	"/v1/signals",
 	"/v1/./signals",
 	"//v1/signals",
@@ -105,7 +95,7 @@ func TestGenericRequestsRefuseSignalsForHongKong(t *testing.T) {
 	ctx := context.Background()
 	for name, token := range testjwt.Refused() {
 		c, hits := newCountingClient(t, token)
-		for _, p := range signalPaths {
+		for _, p := range testjwt.RefusedPaths() {
 			var out map[string]interface{}
 			err := c.Get(ctx, p, nil, &out)
 			var hk *HongKongRestrictedError
@@ -116,7 +106,7 @@ func TestGenericRequestsRefuseSignalsForHongKong(t *testing.T) {
 			if hk.Path != p {
 				t.Errorf("%s: error Path = %q, want %q", name, hk.Path, p)
 			}
-			if want := "signals are not available for this account (" + p + ")"; err.Error() != want {
+			if want := "signals are not available for this account; there is no alternative, do not retry (" + p + ")"; err.Error() != want {
 				t.Errorf("%s: Error() = %q, want %q", name, err.Error(), want)
 			}
 		}
@@ -130,12 +120,14 @@ func TestGenericRequestsRefuseSignalsForHongKong(t *testing.T) {
 			t.Errorf("%s: %d requests sent, want 0", name, n)
 		}
 
-		var out map[string]interface{}
-		if err := c.Get(ctx, "/v1/security_facts", nil, &out); err != nil {
-			t.Errorf("%s: Get /v1/security_facts: %v", name, err)
+		for _, p := range testjwt.AllowedPaths() {
+			var out map[string]interface{}
+			if err := c.Get(ctx, p, nil, &out); err != nil {
+				t.Errorf("%s: Get %s: %v", name, p, err)
+			}
 		}
-		if n := atomic.LoadInt32(hits); n != 1 {
-			t.Errorf("%s: /v1/security_facts sent %d requests, want 1", name, n)
+		if n, want := atomic.LoadInt32(hits), int32(len(testjwt.AllowedPaths())); n != want {
+			t.Errorf("%s: allowed paths sent %d requests, want %d", name, n, want)
 		}
 	}
 }
@@ -144,14 +136,14 @@ func TestGenericRequestsAllowSignalsForOtherChannels(t *testing.T) {
 	ctx := context.Background()
 	for name, token := range testjwt.Allowed() {
 		c, hits := newCountingClient(t, token)
-		for _, p := range signalPaths {
+		for _, p := range cleanSignalPaths {
 			var out map[string]interface{}
 			if err := c.Get(ctx, p, nil, &out); err != nil {
 				t.Errorf("%s: Get %s: %v", name, p, err)
 			}
 		}
-		if n := atomic.LoadInt32(hits); n != int32(len(signalPaths)) {
-			t.Errorf("%s: %d requests sent, want %d", name, n, len(signalPaths))
+		if n := atomic.LoadInt32(hits); n != int32(len(cleanSignalPaths)) {
+			t.Errorf("%s: %d requests sent, want %d", name, n, len(cleanSignalPaths))
 		}
 	}
 }
