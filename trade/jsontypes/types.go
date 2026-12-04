@@ -230,6 +230,8 @@ type CashInfo struct {
 	FrozenCash    string `json:"frozen_cash"`
 	SettlingCash  string `json:"settling_cash"`
 	Currency      string `json:"currency"`
+	// RedemptionCash is the redeemable cash; older responses omit it
+	RedemptionCash string `json:"redemption_cash"`
 }
 
 // PushEvent is quote context callback event
@@ -489,6 +491,25 @@ func (f *FlexString) UnmarshalJSON(data []byte) error {
 	default:
 		*f = ""
 	}
+	return nil
+}
+
+// FlexInt64 is an int64 field that also accepts a numeric string (proto3 JSON
+// encodes int64 as a string); null or an unparsable value (including a float)
+// is left as 0, so a server-side type change cannot fail the whole response.
+type FlexInt64 int64
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (f *FlexInt64) UnmarshalJSON(data []byte) error {
+	var s FlexString
+	if err := s.UnmarshalJSON(data); err != nil {
+		return err
+	}
+	v, err := strconv.ParseInt(strings.TrimSpace(string(s)), 10, 64)
+	if err != nil {
+		v = 0
+	}
+	*f = FlexInt64(v)
 	return nil
 }
 
