@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **`StockTransfersIn` / `StockTransfersOut` without a state filter list every state.** The server reads `state` as a plain int32, so leaving it out meant 0 ("submitted") and completed, cancelled and failed applications were never returned. A nil `GetStockTransfers.State` (or nil params) now sends `state=-1`, as the Longbridge app's "All" filter does.
+
 ## [v0.32.0] - 2026-11-27
 
 ### Added

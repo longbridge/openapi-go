@@ -40,19 +40,28 @@ func (req *GetStockTransfers) Values() url.Values {
 	v := url.Values{}
 	if req == nil {
 		setPaging(v, "page", 0, "size", 0)
+		v.Set("state", strconv.Itoa(stockTransferStateAll))
 		return v
 	}
 	setPaging(v, "page", req.Page, "size", req.Size)
 	if m := strings.ToUpper(strings.TrimSpace(req.Market)); m != "" {
 		v.Set("market", m)
 	}
+	state := stockTransferStateAll
 	if req.State != nil {
-		v.Set("state", strconv.Itoa(int(*req.State)))
+		state = int(*req.State)
 	}
+	v.Set("state", strconv.Itoa(state))
 	setUnix(v, "start", req.Start)
 	setUnix(v, "end", req.End)
 	return v
 }
+
+// stockTransferStateAll is the state that lists every stock transfer state,
+// as the Longbridge app's "All" filter sends. The server reads state as a
+// plain int32, so an absent state is 0 there ("submitted") and would hide
+// every other state.
+const stockTransferStateAll = -1
 
 // Values converts GetRewardRecords to URL query parameters. Page defaults to
 // 1 and PageSize to 20 (at most 50).
