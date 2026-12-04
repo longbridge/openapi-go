@@ -257,6 +257,11 @@ func (c *Client) buildRequest(ctx context.Context, method, path string, queryPar
 	if err != nil {
 		return nil, nil, err
 	}
+	// Check the URL actually requested, not just the path as passed: a path
+	// such as ":443/v1/signals" only reaches /v1/signals once appended.
+	if err = c.checkRequestURL(ctx, path, req.URL); err != nil {
+		return nil, nil, err
+	}
 
 	appKey := c.opts.AppKey
 	accessToken := c.opts.AccessToken
@@ -354,8 +359,19 @@ func decodeAPIResponse(httpResp *nhttp.Response, rb []byte) (*apiResponse, error
 	return apiResp, nil
 }
 
-// Call will send request with signature to http server
+// Call will send request with signature to http server.
+//
+// A Longbridge Hong Kong account (see IsHongKongAccountChannel) calling
+// /v1/signals or a path under it gets *HongKongRestrictedError without the
+// request being sent; Get, Post, Put, Delete and CallSSE apply the same rule.
+// The rule is applied both to path as passed and to the URL actually built
+// from it. A path that does not start with '/', or that changes the base
+// URL's scheme, user info, host or port once appended to it, gets
+// *InvalidRequestPathError, for every account.
 func (c *Client) Call(ctx context.Context, method, path string, queryParams interface{}, body interface{}, resp interface{}, ropts ...RequestOption) (err error) {
+	if err := c.checkSignalsAccess(ctx, path); err != nil {
+		return err
+	}
 	ro := &RequestOptions{}
 	for _, opt := range ropts {
 		opt(ro)
@@ -445,7 +461,12 @@ func (c *Client) call(ctx context.Context, method, path string, queryParams inte
 // A per-request timeout set via WithRequestTimeout is ignored here: an
 // event-stream response can legitimately keep delivering events for as long
 // as the underlying operation takes, so only ctx cancellation bounds it.
+//
+// Signal API paths are refused to Hong Kong accounts as in Call.
 func (c *Client) CallSSE(ctx context.Context, method, path string, body interface{}, ropts ...RequestOption) (io.ReadCloser, error) {
+	if err := c.checkSignalsAccess(ctx, path); err != nil {
+		return nil, err
+	}
 	ro := &RequestOptions{}
 	for _, opt := range ropts {
 		opt(ro)

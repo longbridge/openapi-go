@@ -2,9 +2,18 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Signals are refused to Longbridge Hong Kong accounts** — for them `SignalContext.Signals` and `SignalContext.Signal` return `*http.HongKongRestrictedError` without sending the request, whatever the signal ID; independently, any request through `http.Client` (`Get`, `Post`, `Put`, `Delete`, `Call`, `CallSSE`) to `/v1/signals` or a path under it is refused the same way. Its message is always `signals are not available for this account. There is no alternative; do not retry.`; the path as requested (with the real signal ID) is in its `Path` field, not in the message. The check is applied to the URL actually requested, built by appending the path to the base URL: its path, percent-decoded and compared case-insensitively, is refused when it is `/v1/signals` or starts with `/v1/signals/` (taken both whole and relative to the base URL's path), so `/v1/signals/..;/x` and `/v1/signals/%20../x` are refused too. For every account, a path that does not start with `/` (e.g. `:443/v1/signals`, `@openapi.longbridge.com/v1/signals`), or whose built URL has a different scheme, user info, host or port than the base URL, is refused with the new `*http.InvalidRequestPathError` (`Path`) before any request is sent. In addition, a path is refused when it matches either as given or once normalized: `\` read as `/`, tabs / newlines / carriage returns deleted, percent-encoding undone until it no longer changes (at most 5 rounds), duplicate slashes collapsed, `.` / `..` resolved, a trailing slash ignored, and ignoring case and anything after `;`, `?` or `#` — so `/v1/./signals`, `//v1/signals`, `/v1/%73ignals`, `/v1%2Fsignals`, `/v1\signals`, `/v1/signals;x=1` and `/v1/signals/x%2F..%2F..` are all refused. A user is a Hong Kong user when the access token's account channel (read as by `http.Client.AccountChannelCtx`) is `lb` or `lb_hk` (case-insensitive, surrounding spaces ignored), when the token names no channel, or when it is not a decodable JWT. Other channels (`lb_papertrading`, `lb_sg`, `lbsg`, `lbus`, `lb_us`, `us_lb_apex`, ...) are unaffected, and so is `SecurityFacts`. New in `http`: `HongKongRestrictedError` (`Path`, `AccountChannel`), `InvalidRequestPathError` (`Path`), `IsHongKongAccountChannel(channel)` and `Client.CheckSignalsAllowedCtx(ctx, path)` (the path-independent check). The `account_channel` sent by the account routes is unchanged
+
 ### Deprecated
 
 - **`FundamentalContext.IndustryValuationDist`** and its `IndustryValuationDist` / `ValuationDist` types (`GET /v1/quote/industry-valuation-distribution`): the API is being taken offline, and they will be removed in the next major version. `IndustryValuation` (the peer comparison) is unaffected.
+
+### Fixed
+
+- **Account channel decoding accepts more JWT payload encodings** — `http.Client.AccountChannelCtx` (and so the `account_channel` sent by the account routes) now reads a payload segment encoded with the standard base64 alphabet as well as base64url, with or without padding; a standard-alphabet payload containing `+` or `/` previously read as "not a JWT"
+- **`StockTransfersIn` / `StockTransfersOut` without a state filter list every state.** The server reads `state` as a plain int32, so leaving it out meant 0 ("submitted") and completed, cancelled and failed applications were never returned. A nil `GetStockTransfers.State` (or nil params) now sends `state=-1`, as the Longbridge app's "All" filter does.
 
 ## [v0.32.0] - 2026-11-27
 
