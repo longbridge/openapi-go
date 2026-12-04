@@ -509,6 +509,8 @@ type IndustryValuationHistory struct {
 
 // IndustryValuationDist is the response for
 // FundamentalContext.IndustryValuationDist.
+//
+// Deprecated: the industry valuation distribution API is being taken offline; this will be removed in the next major version.
 type IndustryValuationDist struct {
 	// PE ratio distribution within the industry.
 	PE *ValuationDist
@@ -520,6 +522,8 @@ type IndustryValuationDist struct {
 
 // ValuationDist holds distribution statistics for one valuation metric within
 // an industry.
+//
+// Deprecated: the industry valuation distribution API is being taken offline; this will be removed in the next major version.
 type ValuationDist struct {
 	// Minimum value in the industry.
 	Low *decimal.Decimal

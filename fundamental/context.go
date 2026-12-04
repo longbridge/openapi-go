@@ -328,6 +328,8 @@ func (c *FundamentalContext) IndustryValuation(
 // IndustryValuationDist fetches valuation distribution within the industry.
 //
 // Path: GET /v1/quote/industry-valuation-distribution
+//
+// Deprecated: the industry valuation distribution API is being taken offline; this will be removed in the next major version.
 func (c *FundamentalContext) IndustryValuationDist(
 	ctx context.Context,
 	symbol string,
