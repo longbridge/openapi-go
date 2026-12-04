@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Deprecated
+
+- **`FundamentalContext.IndustryValuationDist`** and its `IndustryValuationDist` / `ValuationDist` types (`GET /v1/quote/industry-valuation-distribution`): the API is being taken offline, and they will be removed in the next major version. `IndustryValuation` (the peer comparison) is unaffected.
+
 ## [v0.32.0] - 2026-11-27
 
 ### Added
