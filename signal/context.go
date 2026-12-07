@@ -47,8 +47,17 @@ func NewFromEnv() (*SignalContext, error) {
 
 // Signals queries signals, filtered by symbol, strategy, catalyst and time range.
 //
+// Signals are not available for Longbridge Hong Kong accounts: when the access
+// token's account channel is "lb" or "lb_hk", names no channel, or cannot be
+// decoded, the call returns *http.HongKongRestrictedError without sending the
+// request. The underlying http.Client also refuses every /v1/signals path for
+// those accounts, so calling it through Client.Get is refused as well.
+//
 // Path: GET /v1/signals
 func (c *SignalContext) Signals(ctx context.Context, opts *SignalsOptions) (*SignalsResponse, error) {
+	if err := c.httpClient.CheckSignalsAllowedCtx(ctx, "/v1/signals"); err != nil {
+		return nil, fmt.Errorf("signal: signals: %w", err)
+	}
 	var raw jsontypes.SignalsResponse
 	if err := c.httpClient.Get(ctx, "/v1/signals", opts.Values(), &raw); err != nil {
 		return nil, fmt.Errorf("signal: signals: %w", err)
@@ -65,10 +74,16 @@ func (c *SignalContext) Signals(ctx context.Context, opts *SignalsOptions) (*Sig
 
 // Signal gets one signal by ID, including the full analysis in Signal.JsonData.
 //
+// Like Signals, it is not available for Longbridge Hong Kong accounts and
+// returns *http.HongKongRestrictedError for them without sending the request.
+//
 // Path: GET /v1/signals/{signal_id}
 func (c *SignalContext) Signal(ctx context.Context, signalID string) (*Signal, error) {
-	var raw jsontypes.SignalResponse
 	path := "/v1/signals/" + url.PathEscape(signalID)
+	if err := c.httpClient.CheckSignalsAllowedCtx(ctx, path); err != nil {
+		return nil, fmt.Errorf("signal: signal: %w", err)
+	}
+	var raw jsontypes.SignalResponse
 	if err := c.httpClient.Get(ctx, path, url.Values{}, &raw); err != nil {
 		return nil, fmt.Errorf("signal: signal: %w", err)
 	}

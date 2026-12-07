@@ -145,11 +145,11 @@ type SubmitMultiLegOrderLeg struct {
 // duplicate legs (same symbol and side) are rejected.
 type GetEstimateMultiLegAvailableQuantity struct {
 	Side              OrderSide                  // required, order side of the combination
-	OrderType         OrderType                  // required
+	OrderType         OrderType                  // required: OrderTypeLO or OrderTypeMO only; the server rejects any other order type (602001)
 	SubmittedQuantity decimal.Decimal            // required, number of combinations
 	Strategy          MultiLegStrategy           // required
 	Legs              []EstimateMultiLegOrderLeg // required
-	SubmittedPrice    decimal.Decimal            // required for limit order types such as LO
+	SubmittedPrice    decimal.Decimal            // required for OrderTypeLO
 }
 
 // EstimateMultiLegOrderLeg is a single leg of the combination for the estimate.

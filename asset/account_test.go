@@ -247,7 +247,7 @@ func TestStockTransfersOut(t *testing.T) {
 		t.Fatalf("StockTransfersOut: %v", err)
 	}
 	q := req.URL.Query()
-	if req.URL.Path != "/v1/account/stock-transfers/out" || q.Get("end") != "1769875199" || q.Get("page") != "2" || q.Get("size") != "50" || q.Has("start") || q.Has("state") {
+	if req.URL.Path != "/v1/account/stock-transfers/out" || q.Get("end") != "1769875199" || q.Get("page") != "2" || q.Get("size") != "50" || q.Has("start") || q.Get("state") != "-1" {
 		t.Errorf("request = %s", req.URL)
 	}
 	if len(list.Records) != 2 {
@@ -625,7 +625,7 @@ func TestNilParamsUseDefaults(t *testing.T) {
 		got  url.Values
 		want string
 	}{
-		{"transfers", (*GetStockTransfers)(nil).Values(), "page=1&size=20"},
+		{"transfers", (*GetStockTransfers)(nil).Values(), "page=1&size=20&state=-1"},
 		{"rewards", (*GetRewardRecords)(nil).Values(), "current=1&page_size=20"},
 		{"coupons", (*GetCoupons)(nil).Values(), "card_status=-1&current=1&page_size=20"},
 		{"deposits", (*GetDeposits)(nil).Values(), "page=1&size=20"},

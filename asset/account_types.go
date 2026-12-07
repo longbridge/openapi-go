@@ -353,7 +353,9 @@ type GetStockTransfers struct {
 	// Market filters by market, e.g. "HK" or "US".
 	Market string
 	// State filters by state code: a TransferInState for StockTransfersIn or a
-	// TransferOutState for StockTransfersOut. Nil means all states.
+	// TransferOutState for StockTransfersOut. Nil means all states: the
+	// request then carries state=-1, since the server reads an absent state
+	// as 0 ("submitted").
 	State *int32
 	// Start and End bound the application time (inclusive; zero means
 	// unbounded) and are sent as unix seconds (start / end). Upstream filters on unix seconds, so only the instant

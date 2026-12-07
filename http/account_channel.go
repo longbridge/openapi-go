@@ -35,7 +35,9 @@ func accountChannelFromToken(token string) string {
 	if len(parts) != 3 {
 		return ""
 	}
-	payload, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(parts[1], "="))
+	// Accept the standard alphabet as well as base64url, padded or not.
+	seg := strings.NewReplacer("+", "-", "/", "_").Replace(strings.TrimRight(parts[1], "="))
+	payload, err := base64.RawURLEncoding.DecodeString(seg)
 	if err != nil {
 		return ""
 	}
