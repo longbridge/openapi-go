@@ -273,6 +273,50 @@ func (c *AssetContext) Withdrawals(ctx context.Context, params *GetWithdrawals) 
 	return out, nil
 }
 
+// DepositDetail returns one deposit record's details: unlike the list, they
+// carry the reviewer's note (Remark, shown to the customer only when
+// ClientToSeeRemark is set), the receiving and paying banks and the fee. id is
+// a Deposit's ID from Deposits.
+//
+// Path: GET /v1/account/deposits/{id}. AP accounts only.
+func (c *AssetContext) DepositDetail(ctx context.Context, id string) (*DepositDetail, error) {
+	var resp jsontypes.DepositDetail
+	if err := c.getForAccount(ctx, pathDeposits+"/"+escapeRecordID(id), nil, &resp); err != nil {
+		return nil, err
+	}
+	return toDepositDetail(&resp), nil
+}
+
+// WithdrawalDetail returns one withdrawal record's details: unlike the list,
+// they carry the notes shown to the customer (AdminRemark, StatementRemark),
+// the payee and the progress steps. id is a Withdrawal's ID from Withdrawals.
+//
+// Path: GET /v1/account/withdrawals/{id}. AP accounts only.
+func (c *AssetContext) WithdrawalDetail(ctx context.Context, id string) (*WithdrawalDetail, error) {
+	var resp jsontypes.WithdrawalDetail
+	if err := c.getForAccount(ctx, pathWithdrawals+"/"+escapeRecordID(id), nil, &resp); err != nil {
+		return nil, err
+	}
+	return toWithdrawalDetail(&resp), nil
+}
+
+// escapeRecordID percent-encodes every byte of id except ASCII letters,
+// digits, '-' and '_', so a record ID always stays one path segment ("../x"
+// cannot reach another route).
+func escapeRecordID(id string) string {
+	var b strings.Builder
+	for i := 0; i < len(id); i++ {
+		ch := id[i]
+		switch {
+		case ch >= 'a' && ch <= 'z', ch >= 'A' && ch <= 'Z', ch >= '0' && ch <= '9', ch == '-', ch == '_':
+			b.WriteByte(ch)
+		default:
+			fmt.Fprintf(&b, "%%%02X", ch)
+		}
+	}
+	return b.String()
+}
+
 // setUnix sets key to t as unix seconds when t is not zero.
 func setUnix(v url.Values, key string, t time.Time) {
 	if !t.IsZero() {

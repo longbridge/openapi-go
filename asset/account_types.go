@@ -1125,3 +1125,147 @@ type GetWithdrawals struct {
 	// as 50.
 	Size int32
 }
+
+// DepositDetail is one deposit record's details, from DepositDetail.
+// Receipt images are not modelled; only their number is (VoucherCount).
+//
+// Remark is the reviewer's note (for example why a deposit was rejected). The
+// Longbridge app shows it to the customer only when ClientToSeeRemark is set.
+type DepositDetail struct {
+	ID        string    `json:"id"`
+	OrderID   string    `json:"order_id"`
+	BillID    string    `json:"bill_id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	// AccountAt is when the deposit was credited (zero when not yet).
+	AccountAt time.Time `json:"account_at"`
+	Currency  string    `json:"currency"`
+	// Amount is the notified (applied) amount.
+	Amount string `json:"amount"`
+	// ReceivableAmount is the amount received ("0" when not received yet).
+	ReceivableAmount string `json:"receivable_amount"`
+	Fee              string `json:"fee"`
+	// State is the upstream state text; StateCode the typed code.
+	State     string       `json:"state"`
+	StateCode DepositState `json:"state_code"`
+	// SubStateCode is the upstream sub_state_code, -1 when absent.
+	SubStateCode int32 `json:"sub_state_code"`
+	// Remark is the reviewer's note; see ClientToSeeRemark.
+	Remark string `json:"remark"`
+	// ClientToSeeRemark reports whether Remark may be shown to the customer.
+	ClientToSeeRemark     bool   `json:"client_to_see_remark"`
+	BankOperationTypeID   string `json:"bank_operation_type_id"`
+	BankOperationTypeName string `json:"bank_operation_type_name"`
+	ReferenceNo           string `json:"reference_no"`
+	ChannelSerialNo       string `json:"channel_serial_no"`
+	CanCancel             bool   `json:"can_cancel"`
+	CanReminder           bool   `json:"can_reminder"`
+	AccountChannel        string `json:"account_channel"`
+	AccountNo             string `json:"account_no"`
+	// LbBank* describe the receiving (Longbridge) bank account.
+	LbBankName     string `json:"lb_bank_name"`
+	LbBankAccount  string `json:"lb_bank_account"`
+	LbBankCode     string `json:"lb_bank_code"`
+	LbBankAddr     string `json:"lb_bank_addr"`
+	LbBankUserName string `json:"lb_bank_user_name"`
+	FpsAccount     string `json:"fps_account"`
+	ToBankID       string `json:"to_bank_id"`
+	ToBankName     string `json:"to_bank_name"`
+	// UserBank* and UserCardID describe the paying bank card.
+	UserBankName      string `json:"user_bank_name"`
+	UserBankAccount   string `json:"user_bank_account"`
+	UserBankSwiftCode string `json:"user_bank_swift_code"`
+	UserCardID        string `json:"user_card_id"`
+	AntUserBankName   string `json:"ant_user_bank_name"`
+	// ModifyFields, ModifyTemplate and NeedModifyFieldType describe a
+	// correction the customer is asked to make, as returned upstream.
+	ModifyFields        []string `json:"modify_fields"`
+	ModifyTemplate      string   `json:"modify_template"`
+	NeedModifyFieldType int32    `json:"need_modify_field_type"`
+	// VoucherCount is the number of receipts uploaded for the deposit.
+	VoucherCount int64 `json:"voucher_count"`
+}
+
+// WithdrawalPayeeAddress is the structured postal address of a withdrawal's
+// payee.
+type WithdrawalPayeeAddress struct {
+	Address  string `json:"address"`
+	Building string `json:"building"`
+	Street   string `json:"street"`
+	City     string `json:"city"`
+	State    string `json:"state"`
+	Country  string `json:"country"`
+	Postcode string `json:"postcode"`
+}
+
+// WithdrawalProgressSubStep is one sub-step of a withdrawal progress step.
+type WithdrawalProgressSubStep struct {
+	Node  string    `json:"node"`
+	Title string    `json:"title"`
+	Time  time.Time `json:"time"`
+}
+
+// WithdrawalProgressStep is one step of a withdrawal's progress (applied,
+// reviewed, remitted, ...).
+type WithdrawalProgressStep struct {
+	Node  string `json:"node"`
+	Phase string `json:"phase"`
+	Title string `json:"title"`
+	Desc  string `json:"desc"`
+	// State is the step's upstream state code, -1 when absent.
+	State int32     `json:"state"`
+	Time  time.Time `json:"time"`
+	// EstimateTime and EstimateDesc estimate a step that has not happened.
+	EstimateTime time.Time                    `json:"estimate_time"`
+	EstimateDesc string                       `json:"estimate_desc"`
+	SubItems     []*WithdrawalProgressSubStep `json:"sub_items"`
+}
+
+// WithdrawalDetail is one withdrawal record's details, from
+// WithdrawalDetail. The history of payee-card changes is not modelled.
+//
+// AdminRemark and StatementRemark are the notes the Longbridge app shows the
+// customer on the withdrawal's detail page.
+type WithdrawalDetail struct {
+	ID              string    `json:"id"`
+	OrderID         string    `json:"order_id"`
+	ExternalOrderNo string    `json:"external_order_no"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	Currency        string    `json:"currency"`
+	// Amount is the applied amount.
+	Amount string `json:"amount"`
+	Fee    string `json:"fee"`
+	// MmfFee is the money-market fund fee.
+	MmfFee     string `json:"mmf_fee"`
+	Settlement string `json:"settlement"`
+	// StateCode is the typed state (upstream "state"); StateDescription is
+	// the display text.
+	StateCode        WithdrawalState `json:"state_code"`
+	StateDescription string          `json:"state_description"`
+	// AdminRemark is Longbridge's note on the withdrawal.
+	AdminRemark string `json:"admin_remark"`
+	// StatementRemark is the note on the withdrawal's statement.
+	StatementRemark string `json:"statement_remark"`
+	// ApplyType is the upstream application type, -1 when absent.
+	ApplyType         int32  `json:"apply_type"`
+	PaymentMethod     string `json:"payment_method"`
+	AccountChannel    string `json:"account_channel"`
+	SecuritiesAccount string `json:"securities_account"`
+	// CardID, Bank, BankEn, Account, BankAccountName, Name and SwiftCode
+	// describe the receiving bank card.
+	CardID          string `json:"card_id"`
+	Bank            string `json:"bank"`
+	BankEn          string `json:"bank_en"`
+	Account         string `json:"account"`
+	BankAccountName string `json:"bank_account_name"`
+	Name            string `json:"name"`
+	SwiftCode       string `json:"swift_code"`
+	// PayeeAddress is nil when upstream returns none.
+	PayeeAddress   *WithdrawalPayeeAddress `json:"payee_address"`
+	CanEditAddress bool                    `json:"can_edit_address"`
+	CanEditCard    bool                    `json:"can_edit_card"`
+	// Progress lists the withdrawal's progress steps in order (upstream
+	// "items").
+	Progress []*WithdrawalProgressStep `json:"progress"`
+}

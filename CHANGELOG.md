@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Deposit and withdrawal details** — `AssetContext.DepositDetail(ctx, id)` (`GET /v1/account/deposits/{id}`) and `AssetContext.WithdrawalDetail(ctx, id)` (`GET /v1/account/withdrawals/{id}`), AP accounts only, with the new types `DepositDetail`, `WithdrawalDetail`, `WithdrawalPayeeAddress`, `WithdrawalProgressStep` and `WithdrawalProgressSubStep`. Unlike the lists, the details carry the notes: a deposit's `Remark` (the reviewer's note, which the Longbridge app shows the customer only when `ClientToSeeRemark` is set) and a withdrawal's `AdminRemark` / `StatementRemark` (both shown in the app), plus the receiving and paying banks, the fee, the payee address and the withdrawal's progress steps. Receipt images and the history of payee-card changes are not modelled. The ID is percent-encoded as one path segment (every byte but ASCII letters, digits, `-` and `_`)
+
 ## [v0.33.0] - 2026-12-04
 
 ### Changed
