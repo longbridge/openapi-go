@@ -13,6 +13,18 @@ import (
 // rejects a request for exceeding the rate limit.
 const CodeGatewayRateLimited = 459101
 
+// CodeInvalidArgument is the ApiError code returned, before any request is
+// sent, when a required argument (such as a record ID) is empty. OpenAPI
+// business codes are positive, so SDK-local codes are negative and cannot
+// collide with a server code. Same value as the Rust SDK's
+// INVALID_ARGUMENT_CODE.
+const CodeInvalidArgument = -400001
+
+// CodeRecordNotFound is the ApiError code returned when the server answers a
+// detail request for a record ID with an empty record: no record with that ID
+// belongs to the account. Same value as the Rust SDK's RECORD_NOT_FOUND_CODE.
+const CodeRecordNotFound = -404001
+
 // Retry policy for rate-limited calls, matching the Rust SDK: up to 5
 // retries, backing off from 100ms and doubling each time. A Retry-After
 // response header replaces the backoff delay; one longer than

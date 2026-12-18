@@ -1108,3 +1108,137 @@ func TestRewardDeliverStatusIsAddressFilled(t *testing.T) {
 		}
 	}
 }
+
+func TestDepositDetail(t *testing.T) {
+	var req *nethttp.Request
+	srv := serve(t, `{"id": 2275166, "order_id": "D1", "created_at": 1785916526, "account_at": "1785917000",
+		"currency": "HKD", "amount": "1000.00", "receivable_amount": "1000", "fee": "0", "state": "已驳回",
+		"state_code": 5, "remark": "名字不符", "client_to_see_remark": true, "lb_bank_name": "HSBC",
+		"modify_fields": ["name"], "need_modify_field_type": 1,
+		"vochers": [{"key": "voucher/a.jpg", "img_url": "https://x/a.jpg"}]}`, &req)
+	d, err := newTestAssetContext(t, srv.URL, "").DepositDetail(context.Background(), "2275166")
+	if err != nil {
+		t.Fatalf("DepositDetail: %v", err)
+	}
+	if req.URL.Path != "/v1/account/deposits/2275166" {
+		t.Errorf("request = %s", req.URL)
+	}
+	if d.ID != "2275166" || d.StateCode != DepositStateRejected || d.Remark != "名字不符" || !d.ClientToSeeRemark ||
+		d.AccountAt.Unix() != 1785917000 || d.VoucherCount != 1 || len(d.ModifyFields) != 1 || d.NeedModifyFieldType != 1 {
+		t.Errorf("deposit detail = %+v", d)
+	}
+	b, _ := json.Marshal(d)
+	if strings.Contains(string(b), "voucher/") || strings.Contains(string(b), "img_url") {
+		t.Errorf("marshalled deposit detail leaks vouchers: %s", b)
+	}
+}
+
+func TestWithdrawalDetail(t *testing.T) {
+	var req *nethttp.Request
+	srv := serve(t, `{"id": "88", "state": 4, "state_description": "已汇出", "amount": "100",
+		"admin_remark": "已汇出", "statement_remark": "", "bank": "中银香港", "account": "012345678901",
+		"payee_address": {"address": "1 Queen's Rd", "payee_city": "Hong Kong", "payee_country": "HK"},
+		"items": [{"node": "apply", "title": "提交申请", "state": 1, "time": "1785916526",
+			"sub_items": [{"node": "n", "title": "t", "time": 1785916526}]},
+			{"node": "remit", "title": "汇出", "state": 0, "estimate_time": 1786000000, "estimate_desc": "预计 1 个工作日"}],
+		"records": [{"reversion": 1}]}`, &req)
+	w, err := newTestAssetContext(t, srv.URL, "").WithdrawalDetail(context.Background(), "88")
+	if err != nil {
+		t.Fatalf("WithdrawalDetail: %v", err)
+	}
+	if req.URL.Path != "/v1/account/withdrawals/88" {
+		t.Errorf("request = %s", req.URL)
+	}
+	if w.StateCode != WithdrawalStateRemitted || w.AdminRemark != "已汇出" ||
+		len(w.Progress) != 2 || len(w.Progress[0].SubSteps) != 1 ||
+		w.Progress[0].Time.Unix() != 1785916526 || w.Progress[1].EstimateTime.Unix() != 1786000000 {
+		t.Errorf("withdrawal detail = %+v", w)
+	}
+
+	srv = serve(t, `{"id": "1", "payee_address": null, "items": null}`, &req)
+	w, err = newTestAssetContext(t, srv.URL, "").WithdrawalDetail(context.Background(), "1")
+	if err != nil {
+		t.Fatalf("WithdrawalDetail: %v", err)
+	}
+	if len(w.Progress) != 0 {
+		t.Errorf("nulls = %+v", w)
+	}
+	b, _ := json.Marshal(w)
+	for _, personal := range []string{`"name"`, `"bank_account_name"`, `"payee_address"`} {
+		if strings.Contains(string(b), personal) {
+			t.Errorf("withdrawal detail models %s: %s", personal, b)
+		}
+	}
+}
+
+func TestDetailIDStaysOneSegment(t *testing.T) {
+	var req *nethttp.Request
+	srv := serve(t, `{}`, &req)
+	_, err := newTestAssetContext(t, srv.URL, "").DepositDetail(context.Background(), "../withdrawals")
+	var apiErr *http.ApiError
+	if !errors.As(err, &apiErr) || apiErr.Code != http.CodeRecordNotFound {
+		t.Fatalf("an empty record must be not found, got %v", err)
+	}
+	if req.URL.EscapedPath() != "/v1/account/deposits/%2E%2E%2Fwithdrawals" {
+		t.Errorf("escaped path = %s", req.URL.EscapedPath())
+	}
+}
+
+func TestDetailEmptyIDIsRefusedBeforeAnyRequest(t *testing.T) {
+	actx := newTestAssetContext(t, "http://127.0.0.1:1", "")
+	for _, id := range []string{"", "  "} {
+		_, err := actx.WithdrawalDetail(context.Background(), id)
+		var apiErr *http.ApiError
+		if !errors.As(err, &apiErr) || apiErr.Code != http.CodeInvalidArgument {
+			t.Errorf("WithdrawalDetail(%q) = %v, want CodeInvalidArgument", id, err)
+		}
+	}
+}
+
+func TestDepositRemarkFollowsTheApp(t *testing.T) {
+	for _, tc := range []struct {
+		remark  string
+		visible bool
+		state   DepositState
+		want    string
+	}{
+		{" 名字不符 ", true, DepositStateRejected, "名字不符"},
+		{"internal", false, DepositStateRejected, ""},
+		{"old note", true, DepositStateCredited, ""},
+		{"  ", true, DepositStateRejected, ""},
+		{"bad code", true, DepositStateUnknown, "bad code"},
+		{"r", true, DepositState(42), "r"},
+	} {
+		if got := customerVisibleRemark(tc.remark, tc.visible, tc.state); got != tc.want {
+			t.Errorf("customerVisibleRemark(%q, %v, %d) = %q, want %q",
+				tc.remark, tc.visible, tc.state, got, tc.want)
+		}
+	}
+	for _, raw := range []string{
+		`{"id":"1","remark":"补充资料","client_to_see_remark":true}`,
+		`{"id":"1","state_code":null,"remark":"补充资料","client_to_see_remark":true}`,
+	} {
+		var wire jsontypes.DepositDetail
+		if err := json.Unmarshal([]byte(raw), &wire); err != nil {
+			t.Fatalf("decode %s: %v", raw, err)
+		}
+		got := toDepositDetail(&wire)
+		if got.StateCode != DepositStateProcessing || got.Remark != "补充资料" {
+			t.Errorf("a missing state_code is protobuf's zero value, processing, and keeps the note: %s -> %+v", raw, got)
+		}
+	}
+	d := toDepositDetail(&jsontypes.DepositDetail{Remark: "staff only", ClientToSeeRemark: false})
+	if out, _ := json.Marshal(d); strings.Contains(string(out), "staff only") {
+		t.Errorf("a staff-only note leaked when marshalling: %s", out)
+	}
+}
+
+func TestDetailZeroIDIsNotFound(t *testing.T) {
+	var req *nethttp.Request
+	srv := serve(t, `{"id": 0, "remark": ""}`, &req)
+	_, err := newTestAssetContext(t, srv.URL, "").DepositDetail(context.Background(), "42")
+	var apiErr *http.ApiError
+	if !errors.As(err, &apiErr) || apiErr.Code != http.CodeRecordNotFound {
+		t.Fatalf("an id of 0 must be not found, got %v", err)
+	}
+}

@@ -446,3 +446,102 @@ type WithdrawalsResponse struct {
 	List  []Withdrawal `json:"list"`
 	Total FlexInt64    `json:"total"`
 }
+
+// DepositDetail is the response of GET /v1/account/deposits/{id}. Receipt
+// images (vochers, misspelt upstream) are not modelled; only their count is
+// kept.
+type DepositDetail struct {
+	ID               FlexString `json:"id"`
+	OrderID          FlexString `json:"order_id"`
+	BillID           FlexString `json:"bill_id"`
+	CreatedAt        FlexString `json:"created_at"`
+	UpdatedAt        FlexString `json:"updated_at"`
+	AccountAt        FlexString `json:"account_at"`
+	Currency         FlexString `json:"currency"`
+	Amount           FlexString `json:"amount"`
+	ReceivableAmount FlexString `json:"receivable_amount"`
+	Fee              FlexString `json:"fee"`
+	State            FlexString `json:"state"`
+	// StateCode is nil when upstream left it out (protobuf omits zero values).
+	StateCode             *FlexCode   `json:"state_code"`
+	SubStateCode          FlexCode    `json:"sub_state_code"`
+	Remark                FlexString  `json:"remark"`
+	ClientToSeeRemark     FlexBool    `json:"client_to_see_remark"`
+	BankOperationTypeID   FlexString  `json:"bank_operation_type_id"`
+	BankOperationTypeName FlexString  `json:"bank_operation_type_name"`
+	ReferenceNo           FlexString  `json:"reference_no"`
+	ChannelSerialNo       FlexString  `json:"channel_serial_no"`
+	CanCancel             FlexBool    `json:"can_cancel"`
+	CanReminder           FlexBool    `json:"can_reminder"`
+	AccountChannel        FlexString  `json:"account_channel"`
+	AccountNo             FlexString  `json:"account_no"`
+	LbBankName            FlexString  `json:"lb_bank_name"`
+	LbBankAccount         FlexString  `json:"lb_bank_account"`
+	LbBankCode            FlexString  `json:"lb_bank_code"`
+	LbBankAddr            FlexString  `json:"lb_bank_addr"`
+	LbBankUserName        FlexString  `json:"lb_bank_user_name"`
+	FpsAccount            FlexString  `json:"fps_account"`
+	ToBankID              FlexString  `json:"to_bank_id"`
+	ToBankName            FlexString  `json:"to_bank_name"`
+	UserBankName          FlexString  `json:"user_bank_name"`
+	UserBankAccount       FlexString  `json:"user_bank_account"`
+	UserBankSwiftCode     FlexString  `json:"user_bank_swift_code"`
+	UserCardID            FlexString  `json:"user_card_id"`
+	AntUserBankName       FlexString  `json:"ant_user_bank_name"`
+	ModifyFields          FlexStrings `json:"modify_fields"`
+	NeedModifyFieldType   FlexCode    `json:"need_modify_field_type"`
+	Vouchers              ArrayLen    `json:"vochers"`
+}
+
+// WithdrawalProgressSubStep is one sub-step of a withdrawal progress step.
+type WithdrawalProgressSubStep struct {
+	Node  FlexString `json:"node"`
+	Title FlexString `json:"title"`
+	Time  FlexString `json:"time"`
+}
+
+// WithdrawalProgressStep is one step of a withdrawal's progress.
+type WithdrawalProgressStep struct {
+	Node         FlexString                  `json:"node"`
+	Phase        FlexString                  `json:"phase"`
+	Title        FlexString                  `json:"title"`
+	Desc         FlexString                  `json:"desc"`
+	State        FlexCode                    `json:"state"`
+	Time         FlexString                  `json:"time"`
+	EstimateTime FlexString                  `json:"estimate_time"`
+	EstimateDesc FlexString                  `json:"estimate_desc"`
+	SubItems     []WithdrawalProgressSubStep `json:"sub_items"`
+}
+
+// WithdrawalDetail is the response of GET /v1/account/withdrawals/{id}. The
+// payee's name and address (name, bank_account_name, payee_address) and the
+// history of payee-card changes (records, to_be_changed_card) are not
+// modelled.
+type WithdrawalDetail struct {
+	ID                FlexString               `json:"id"`
+	OrderID           FlexString               `json:"order_id"`
+	ExternalOrderNo   FlexString               `json:"external_order_no"`
+	CreatedAt         FlexString               `json:"created_at"`
+	UpdatedAt         FlexString               `json:"updated_at"`
+	Currency          FlexString               `json:"currency"`
+	Amount            FlexString               `json:"amount"`
+	Fee               FlexString               `json:"fee"`
+	MmfFee            FlexString               `json:"mmf_fee"`
+	Settlement        FlexString               `json:"settlement"`
+	State             FlexCode                 `json:"state"`
+	StateDescription  FlexString               `json:"state_description"`
+	AdminRemark       FlexString               `json:"admin_remark"`
+	StatementRemark   FlexString               `json:"statement_remark"`
+	ApplyType         FlexCode                 `json:"apply_type"`
+	PaymentMethod     FlexString               `json:"payment_method"`
+	AccountChannel    FlexString               `json:"account_channel"`
+	SecuritiesAccount FlexString               `json:"securities_account"`
+	CardID            FlexString               `json:"card_id"`
+	Bank              FlexString               `json:"bank"`
+	BankEn            FlexString               `json:"bank_en"`
+	Account           FlexString               `json:"account"`
+	SwiftCode         FlexString               `json:"swift_code"`
+	CanEditAddress    FlexBool                 `json:"can_edit_address"`
+	CanEditCard       FlexBool                 `json:"can_edit_card"`
+	Items             []WithdrawalProgressStep `json:"items"`
+}
