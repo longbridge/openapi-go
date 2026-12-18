@@ -1132,9 +1132,12 @@ type GetWithdrawals struct {
 // DepositDetail is one deposit record's details, from DepositDetail.
 // Receipt images are not modelled; only their number is (VoucherCount).
 //
-// Remark is the reviewer's note (for example why a deposit was rejected). The
-// Longbridge app shows it to the customer only when ClientToSeeRemark is set
-// and the deposit was not credited; CustomerVisibleRemark applies that rule.
+// InternalRemark is the reviewer's note (for example why a deposit was
+// rejected). The Longbridge app shows it to the customer only when
+// ClientToSeeRemark is set and the deposit was not credited;
+// CustomerVisibleRemark applies that rule. The correction-request template
+// (upstream modify_template, which may carry the holder's name) is not
+// modelled.
 type DepositDetail struct {
 	ID        string    `json:"id"`
 	OrderID   string    `json:"order_id"`
@@ -1154,9 +1157,10 @@ type DepositDetail struct {
 	StateCode DepositState `json:"state_code"`
 	// SubStateCode is the upstream sub_state_code, -1 when absent.
 	SubStateCode int32 `json:"sub_state_code"`
-	// Remark is the reviewer's note as returned upstream, whether or not the
-	// customer may see it; see CustomerVisibleRemark.
-	Remark string `json:"remark"`
+	// InternalRemark is the reviewer's internal note (upstream "remark"),
+	// returned whether or not the customer may see it: do not show it to a
+	// customer directly; use CustomerVisibleRemark.
+	InternalRemark string `json:"internal_remark"`
 	// ClientToSeeRemark reports whether Remark may be shown to the customer.
 	ClientToSeeRemark     bool   `json:"client_to_see_remark"`
 	BankOperationTypeID   string `json:"bank_operation_type_id"`
@@ -1182,10 +1186,9 @@ type DepositDetail struct {
 	UserBankSwiftCode string `json:"user_bank_swift_code"`
 	UserCardID        string `json:"user_card_id"`
 	AntUserBankName   string `json:"ant_user_bank_name"`
-	// ModifyFields, ModifyTemplate and NeedModifyFieldType describe a
-	// correction the customer is asked to make, as returned upstream.
+	// ModifyFields and NeedModifyFieldType describe a correction the customer
+	// is asked to make, as returned upstream.
 	ModifyFields        []string `json:"modify_fields"`
-	ModifyTemplate      string   `json:"modify_template"`
 	NeedModifyFieldType int32    `json:"need_modify_field_type"`
 	// VoucherCount is the number of receipts uploaded for the deposit.
 	VoucherCount int64 `json:"voucher_count"`
@@ -1261,10 +1264,10 @@ type WithdrawalDetail struct {
 }
 
 // CustomerVisibleRemark returns the reviewer's note as the Longbridge app
-// shows it to the customer: Remark, trimmed, when ClientToSeeRemark is set,
+// shows it to the customer: InternalRemark, trimmed, when ClientToSeeRemark is set,
 // the deposit was not credited and the note is not blank; "" otherwise.
 func (d *DepositDetail) CustomerVisibleRemark() string {
-	remark := strings.TrimSpace(d.Remark)
+	remark := strings.TrimSpace(d.InternalRemark)
 	if !d.ClientToSeeRemark || d.StateCode == DepositStateCredited {
 		return ""
 	}

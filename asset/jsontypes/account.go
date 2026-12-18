@@ -488,7 +488,6 @@ type DepositDetail struct {
 	UserCardID            FlexString  `json:"user_card_id"`
 	AntUserBankName       FlexString  `json:"ant_user_bank_name"`
 	ModifyFields          FlexStrings `json:"modify_fields"`
-	ModifyTemplate        FlexString  `json:"modify_template"`
 	NeedModifyFieldType   FlexCode    `json:"need_modify_field_type"`
 	Vouchers              ArrayLen    `json:"vochers"`
 }

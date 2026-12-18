@@ -275,7 +275,7 @@ func (c *AssetContext) Withdrawals(ctx context.Context, params *GetWithdrawals) 
 }
 
 // DepositDetail returns one deposit record's details: unlike the list, they
-// carry the reviewer's note (Remark, shown to the customer only when
+// carry the reviewer's note (InternalRemark, shown to the customer only when
 // ClientToSeeRemark is set and it was not credited; see
 // DepositDetail.CustomerVisibleRemark), the receiving and paying banks and the
 // fee. id is
@@ -295,7 +295,7 @@ func (c *AssetContext) DepositDetail(ctx context.Context, id string) (*DepositDe
 	if err := c.getForAccount(ctx, pathDeposits+"/"+escapeRecordID(id), nil, &resp); err != nil {
 		return nil, err
 	}
-	if resp.ID == "" {
+	if isUnsetID(string(resp.ID)) {
 		return nil, recordNotFound("deposit", id)
 	}
 	return toDepositDetail(&resp), nil
@@ -316,7 +316,7 @@ func (c *AssetContext) WithdrawalDetail(ctx context.Context, id string) (*Withdr
 	if err := c.getForAccount(ctx, pathWithdrawals+"/"+escapeRecordID(id), nil, &resp); err != nil {
 		return nil, err
 	}
-	if resp.ID == "" {
+	if isUnsetID(string(resp.ID)) {
 		return nil, recordNotFound("withdrawal", id)
 	}
 	return toWithdrawalDetail(&resp), nil
@@ -330,6 +330,13 @@ func recordID(id string) (string, error) {
 		return "", &httplib.ApiError{Code: httplib.CodeInvalidArgument, Message: "id must not be empty"}
 	}
 	return id, nil
+}
+
+// isUnsetID reports whether a detail's id means "no record": empty, or the 0
+// a server emitting unset fields sends for an unset int64.
+func isUnsetID(id string) bool {
+	id = strings.TrimSpace(id)
+	return id == "" || id == "0"
 }
 
 // recordNotFound is the error for a detail request answered with an empty

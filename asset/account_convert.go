@@ -632,7 +632,7 @@ func toDepositDetail(d *jsontypes.DepositDetail) *DepositDetail {
 		State:                 string(d.State),
 		StateCode:             DepositState(code(d.StateCode)),
 		SubStateCode:          code(d.SubStateCode),
-		Remark:                string(d.Remark),
+		InternalRemark:        string(d.Remark),
 		ClientToSeeRemark:     bool(d.ClientToSeeRemark),
 		BankOperationTypeID:   string(d.BankOperationTypeID),
 		BankOperationTypeName: string(d.BankOperationTypeName),
@@ -656,7 +656,6 @@ func toDepositDetail(d *jsontypes.DepositDetail) *DepositDetail {
 		UserCardID:            string(d.UserCardID),
 		AntUserBankName:       string(d.AntUserBankName),
 		ModifyFields:          []string(d.ModifyFields),
-		ModifyTemplate:        string(d.ModifyTemplate),
 		NeedModifyFieldType:   code(d.NeedModifyFieldType),
 		VoucherCount:          int64(d.Vouchers),
 	}
