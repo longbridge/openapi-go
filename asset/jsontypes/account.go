@@ -493,17 +493,6 @@ type DepositDetail struct {
 	Vouchers              ArrayLen    `json:"vochers"`
 }
 
-// WithdrawalPayeeAddress is the structured payee address of a withdrawal.
-type WithdrawalPayeeAddress struct {
-	Address  FlexString `json:"address"`
-	Building FlexString `json:"payee_building"`
-	Street   FlexString `json:"payee_street"`
-	City     FlexString `json:"payee_city"`
-	State    FlexString `json:"payee_state"`
-	Country  FlexString `json:"payee_country"`
-	Postcode FlexString `json:"payee_postcode"`
-}
-
 // WithdrawalProgressSubStep is one sub-step of a withdrawal progress step.
 type WithdrawalProgressSubStep struct {
 	Node  FlexString `json:"node"`
@@ -525,7 +514,8 @@ type WithdrawalProgressStep struct {
 }
 
 // WithdrawalDetail is the response of GET /v1/account/withdrawals/{id}. The
-// history of payee-card changes (records, to_be_changed_card) is not
+// payee's name and address (name, bank_account_name, payee_address) and the
+// history of payee-card changes (records, to_be_changed_card) are not
 // modelled.
 type WithdrawalDetail struct {
 	ID                FlexString               `json:"id"`
@@ -550,10 +540,7 @@ type WithdrawalDetail struct {
 	Bank              FlexString               `json:"bank"`
 	BankEn            FlexString               `json:"bank_en"`
 	Account           FlexString               `json:"account"`
-	BankAccountName   FlexString               `json:"bank_account_name"`
-	Name              FlexString               `json:"name"`
 	SwiftCode         FlexString               `json:"swift_code"`
-	PayeeAddress      *WithdrawalPayeeAddress  `json:"payee_address"`
 	CanEditAddress    FlexBool                 `json:"can_edit_address"`
 	CanEditCard       FlexBool                 `json:"can_edit_card"`
 	Items             []WithdrawalProgressStep `json:"items"`

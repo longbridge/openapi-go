@@ -1149,8 +1149,8 @@ func TestWithdrawalDetail(t *testing.T) {
 	if req.URL.Path != "/v1/account/withdrawals/88" {
 		t.Errorf("request = %s", req.URL)
 	}
-	if w.StateCode != WithdrawalStateRemitted || w.AdminRemark != "已汇出" || w.PayeeAddress == nil ||
-		w.PayeeAddress.City != "Hong Kong" || len(w.Progress) != 2 || len(w.Progress[0].SubItems) != 1 ||
+	if w.StateCode != WithdrawalStateRemitted || w.AdminRemark != "已汇出" ||
+		len(w.Progress) != 2 || len(w.Progress[0].SubSteps) != 1 ||
 		w.Progress[0].Time.Unix() != 1785916526 || w.Progress[1].EstimateTime.Unix() != 1786000000 {
 		t.Errorf("withdrawal detail = %+v", w)
 	}
@@ -1160,18 +1160,53 @@ func TestWithdrawalDetail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WithdrawalDetail: %v", err)
 	}
-	if w.PayeeAddress != nil || len(w.Progress) != 0 {
+	if len(w.Progress) != 0 {
 		t.Errorf("nulls = %+v", w)
+	}
+	b, _ := json.Marshal(w)
+	for _, personal := range []string{`"name"`, `"bank_account_name"`, `"payee_address"`} {
+		if strings.Contains(string(b), personal) {
+			t.Errorf("withdrawal detail models %s: %s", personal, b)
+		}
 	}
 }
 
 func TestDetailIDStaysOneSegment(t *testing.T) {
 	var req *nethttp.Request
 	srv := serve(t, `{}`, &req)
-	if _, err := newTestAssetContext(t, srv.URL, "").DepositDetail(context.Background(), "../withdrawals"); err != nil {
-		t.Fatalf("DepositDetail: %v", err)
+	_, err := newTestAssetContext(t, srv.URL, "").DepositDetail(context.Background(), "../withdrawals")
+	var apiErr *http.ApiError
+	if !errors.As(err, &apiErr) || apiErr.Code != http.CodeRecordNotFound {
+		t.Fatalf("an empty record must be not found, got %v", err)
 	}
 	if req.URL.EscapedPath() != "/v1/account/deposits/%2E%2E%2Fwithdrawals" {
 		t.Errorf("escaped path = %s", req.URL.EscapedPath())
+	}
+}
+
+func TestDetailEmptyIDIsRefusedBeforeAnyRequest(t *testing.T) {
+	actx := newTestAssetContext(t, "http://127.0.0.1:1", "")
+	for _, id := range []string{"", "  "} {
+		_, err := actx.WithdrawalDetail(context.Background(), id)
+		var apiErr *http.ApiError
+		if !errors.As(err, &apiErr) || apiErr.Code != http.CodeInvalidArgument {
+			t.Errorf("WithdrawalDetail(%q) = %v, want CodeInvalidArgument", id, err)
+		}
+	}
+}
+
+func TestDepositCustomerVisibleRemark(t *testing.T) {
+	for _, tc := range []struct {
+		d    DepositDetail
+		want string
+	}{
+		{DepositDetail{Remark: " 名字不符 ", ClientToSeeRemark: true, StateCode: DepositStateRejected}, "名字不符"},
+		{DepositDetail{Remark: "internal", ClientToSeeRemark: false, StateCode: DepositStateRejected}, ""},
+		{DepositDetail{Remark: "old note", ClientToSeeRemark: true, StateCode: DepositStateCredited}, ""},
+		{DepositDetail{Remark: "  ", ClientToSeeRemark: true, StateCode: DepositStateRejected}, ""},
+	} {
+		if got := tc.d.CustomerVisibleRemark(); got != tc.want {
+			t.Errorf("CustomerVisibleRemark(%+v) = %q, want %q", tc.d, got, tc.want)
+		}
 	}
 }

@@ -1,6 +1,9 @@
 package asset
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Timestamps in the account types below are time.Time in UTC. Upstream fills
 // unset times with placeholders (0, "0", a negative value, a 1970 or 1906
@@ -1130,7 +1133,8 @@ type GetWithdrawals struct {
 // Receipt images are not modelled; only their number is (VoucherCount).
 //
 // Remark is the reviewer's note (for example why a deposit was rejected). The
-// Longbridge app shows it to the customer only when ClientToSeeRemark is set.
+// Longbridge app shows it to the customer only when ClientToSeeRemark is set
+// and the deposit was not credited; CustomerVisibleRemark applies that rule.
 type DepositDetail struct {
 	ID        string    `json:"id"`
 	OrderID   string    `json:"order_id"`
@@ -1150,7 +1154,8 @@ type DepositDetail struct {
 	StateCode DepositState `json:"state_code"`
 	// SubStateCode is the upstream sub_state_code, -1 when absent.
 	SubStateCode int32 `json:"sub_state_code"`
-	// Remark is the reviewer's note; see ClientToSeeRemark.
+	// Remark is the reviewer's note as returned upstream, whether or not the
+	// customer may see it; see CustomerVisibleRemark.
 	Remark string `json:"remark"`
 	// ClientToSeeRemark reports whether Remark may be shown to the customer.
 	ClientToSeeRemark     bool   `json:"client_to_see_remark"`
@@ -1186,18 +1191,6 @@ type DepositDetail struct {
 	VoucherCount int64 `json:"voucher_count"`
 }
 
-// WithdrawalPayeeAddress is the structured postal address of a withdrawal's
-// payee.
-type WithdrawalPayeeAddress struct {
-	Address  string `json:"address"`
-	Building string `json:"building"`
-	Street   string `json:"street"`
-	City     string `json:"city"`
-	State    string `json:"state"`
-	Country  string `json:"country"`
-	Postcode string `json:"postcode"`
-}
-
 // WithdrawalProgressSubStep is one sub-step of a withdrawal progress step.
 type WithdrawalProgressSubStep struct {
 	Node  string    `json:"node"`
@@ -1218,11 +1211,12 @@ type WithdrawalProgressStep struct {
 	// EstimateTime and EstimateDesc estimate a step that has not happened.
 	EstimateTime time.Time                    `json:"estimate_time"`
 	EstimateDesc string                       `json:"estimate_desc"`
-	SubItems     []*WithdrawalProgressSubStep `json:"sub_items"`
+	SubSteps     []*WithdrawalProgressSubStep `json:"sub_steps"`
 }
 
 // WithdrawalDetail is one withdrawal record's details, from
-// WithdrawalDetail. The history of payee-card changes is not modelled.
+// WithdrawalDetail. Like the other account APIs, the payee's name and postal
+// address are left out, as is the history of payee-card changes.
 //
 // AdminRemark and StatementRemark are the notes the Longbridge app shows the
 // customer on the withdrawal's detail page.
@@ -1252,20 +1246,27 @@ type WithdrawalDetail struct {
 	PaymentMethod     string `json:"payment_method"`
 	AccountChannel    string `json:"account_channel"`
 	SecuritiesAccount string `json:"securities_account"`
-	// CardID, Bank, BankEn, Account, BankAccountName, Name and SwiftCode
-	// describe the receiving bank card.
-	CardID          string `json:"card_id"`
-	Bank            string `json:"bank"`
-	BankEn          string `json:"bank_en"`
-	Account         string `json:"account"`
-	BankAccountName string `json:"bank_account_name"`
-	Name            string `json:"name"`
-	SwiftCode       string `json:"swift_code"`
-	// PayeeAddress is nil when upstream returns none.
-	PayeeAddress   *WithdrawalPayeeAddress `json:"payee_address"`
-	CanEditAddress bool                    `json:"can_edit_address"`
-	CanEditCard    bool                    `json:"can_edit_card"`
+	// CardID, Bank, BankEn, Account and SwiftCode describe the receiving
+	// bank card.
+	CardID         string `json:"card_id"`
+	Bank           string `json:"bank"`
+	BankEn         string `json:"bank_en"`
+	Account        string `json:"account"`
+	SwiftCode      string `json:"swift_code"`
+	CanEditAddress bool   `json:"can_edit_address"`
+	CanEditCard    bool   `json:"can_edit_card"`
 	// Progress lists the withdrawal's progress steps in order (upstream
 	// "items").
 	Progress []*WithdrawalProgressStep `json:"progress"`
+}
+
+// CustomerVisibleRemark returns the reviewer's note as the Longbridge app
+// shows it to the customer: Remark, trimmed, when ClientToSeeRemark is set,
+// the deposit was not credited and the note is not blank; "" otherwise.
+func (d *DepositDetail) CustomerVisibleRemark() string {
+	remark := strings.TrimSpace(d.Remark)
+	if !d.ClientToSeeRemark || d.StateCode == DepositStateCredited {
+		return ""
+	}
+	return remark
 }

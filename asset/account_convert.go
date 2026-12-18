@@ -686,23 +686,10 @@ func toWithdrawalDetail(w *jsontypes.WithdrawalDetail) *WithdrawalDetail {
 		Bank:              string(w.Bank),
 		BankEn:            string(w.BankEn),
 		Account:           string(w.Account),
-		BankAccountName:   string(w.BankAccountName),
-		Name:              string(w.Name),
 		SwiftCode:         string(w.SwiftCode),
 		CanEditAddress:    bool(w.CanEditAddress),
 		CanEditCard:       bool(w.CanEditCard),
 		Progress:          make([]*WithdrawalProgressStep, 0, len(w.Items)),
-	}
-	if a := w.PayeeAddress; a != nil {
-		out.PayeeAddress = &WithdrawalPayeeAddress{
-			Address:  string(a.Address),
-			Building: string(a.Building),
-			Street:   string(a.Street),
-			City:     string(a.City),
-			State:    string(a.State),
-			Country:  string(a.Country),
-			Postcode: string(a.Postcode),
-		}
 	}
 	for i := range w.Items {
 		item := &w.Items[i]
@@ -715,11 +702,11 @@ func toWithdrawalDetail(w *jsontypes.WithdrawalDetail) *WithdrawalDetail {
 			Time:         parseTime(item.Time),
 			EstimateTime: parseTime(item.EstimateTime),
 			EstimateDesc: string(item.EstimateDesc),
-			SubItems:     make([]*WithdrawalProgressSubStep, 0, len(item.SubItems)),
+			SubSteps:     make([]*WithdrawalProgressSubStep, 0, len(item.SubItems)),
 		}
 		for j := range item.SubItems {
 			sub := &item.SubItems[j]
-			step.SubItems = append(step.SubItems, &WithdrawalProgressSubStep{
+			step.SubSteps = append(step.SubSteps, &WithdrawalProgressSubStep{
 				Node:  string(sub.Node),
 				Title: string(sub.Title),
 				Time:  parseTime(sub.Time),
