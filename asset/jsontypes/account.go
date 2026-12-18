@@ -451,18 +451,19 @@ type WithdrawalsResponse struct {
 // images (vochers, misspelt upstream) are not modelled; only their count is
 // kept.
 type DepositDetail struct {
-	ID                    FlexString  `json:"id"`
-	OrderID               FlexString  `json:"order_id"`
-	BillID                FlexString  `json:"bill_id"`
-	CreatedAt             FlexString  `json:"created_at"`
-	UpdatedAt             FlexString  `json:"updated_at"`
-	AccountAt             FlexString  `json:"account_at"`
-	Currency              FlexString  `json:"currency"`
-	Amount                FlexString  `json:"amount"`
-	ReceivableAmount      FlexString  `json:"receivable_amount"`
-	Fee                   FlexString  `json:"fee"`
-	State                 FlexString  `json:"state"`
-	StateCode             FlexCode    `json:"state_code"`
+	ID               FlexString `json:"id"`
+	OrderID          FlexString `json:"order_id"`
+	BillID           FlexString `json:"bill_id"`
+	CreatedAt        FlexString `json:"created_at"`
+	UpdatedAt        FlexString `json:"updated_at"`
+	AccountAt        FlexString `json:"account_at"`
+	Currency         FlexString `json:"currency"`
+	Amount           FlexString `json:"amount"`
+	ReceivableAmount FlexString `json:"receivable_amount"`
+	Fee              FlexString `json:"fee"`
+	State            FlexString `json:"state"`
+	// StateCode is nil when upstream left it out (protobuf omits zero values).
+	StateCode             *FlexCode   `json:"state_code"`
 	SubStateCode          FlexCode    `json:"sub_state_code"`
 	Remark                FlexString  `json:"remark"`
 	ClientToSeeRemark     FlexBool    `json:"client_to_see_remark"`

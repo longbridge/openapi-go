@@ -617,6 +617,16 @@ func toWithdrawal(w *jsontypes.Withdrawal) *Withdrawal {
 	}
 }
 
+// detailDepositState is a deposit detail's state: a missing or null
+// state_code is protobuf's zero value, DepositStateProcessing (upstream may
+// leave zero values out); one that is not a code is DepositStateUnknown.
+func detailDepositState(c *jsontypes.FlexCode) DepositState {
+	if c == nil {
+		return DepositStateProcessing
+	}
+	return DepositState(code(*c))
+}
+
 func toDepositDetail(d *jsontypes.DepositDetail) *DepositDetail {
 	return &DepositDetail{
 		ID:               string(d.ID),
@@ -630,10 +640,10 @@ func toDepositDetail(d *jsontypes.DepositDetail) *DepositDetail {
 		ReceivableAmount: string(d.ReceivableAmount),
 		Fee:              string(d.Fee),
 		State:            string(d.State),
-		StateCode:        DepositState(code(d.StateCode)),
+		StateCode:        detailDepositState(d.StateCode),
 		SubStateCode:     code(d.SubStateCode),
 		Remark: customerVisibleRemark(string(d.Remark), bool(d.ClientToSeeRemark),
-			DepositState(code(d.StateCode))),
+			detailDepositState(d.StateCode)),
 		ClientToSeeRemark:     bool(d.ClientToSeeRemark),
 		BankOperationTypeID:   string(d.BankOperationTypeID),
 		BankOperationTypeName: string(d.BankOperationTypeName),

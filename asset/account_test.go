@@ -1206,12 +1206,25 @@ func TestDepositRemarkFollowsTheApp(t *testing.T) {
 		{"internal", false, DepositStateRejected, ""},
 		{"old note", true, DepositStateCredited, ""},
 		{"  ", true, DepositStateRejected, ""},
-		{"no state", true, DepositStateUnknown, ""},
+		{"bad code", true, DepositStateUnknown, "bad code"},
 		{"r", true, DepositState(42), "r"},
 	} {
 		if got := customerVisibleRemark(tc.remark, tc.visible, tc.state); got != tc.want {
 			t.Errorf("customerVisibleRemark(%q, %v, %d) = %q, want %q",
 				tc.remark, tc.visible, tc.state, got, tc.want)
+		}
+	}
+	for _, raw := range []string{
+		`{"id":"1","remark":"补充资料","client_to_see_remark":true}`,
+		`{"id":"1","state_code":null,"remark":"补充资料","client_to_see_remark":true}`,
+	} {
+		var wire jsontypes.DepositDetail
+		if err := json.Unmarshal([]byte(raw), &wire); err != nil {
+			t.Fatalf("decode %s: %v", raw, err)
+		}
+		got := toDepositDetail(&wire)
+		if got.StateCode != DepositStateProcessing || got.Remark != "补充资料" {
+			t.Errorf("a missing state_code is protobuf's zero value, processing, and keeps the note: %s -> %+v", raw, got)
 		}
 	}
 	d := toDepositDetail(&jsontypes.DepositDetail{Remark: "staff only", ClientToSeeRemark: false})

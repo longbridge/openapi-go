@@ -1159,8 +1159,8 @@ type DepositDetail struct {
 	SubStateCode int32 `json:"sub_state_code"`
 	// Remark is the reviewer's note, trimmed, as the Longbridge app shows it
 	// to the customer: set only when upstream marks it customer-visible
-	// (ClientToSeeRemark), the state is known and is not credited, and the
-	// note is not blank; "" otherwise.
+	// (ClientToSeeRemark), the deposit is not credited, and the note is not
+	// blank; "" otherwise.
 	Remark string `json:"remark,omitempty"`
 	// ClientToSeeRemark reports whether upstream marks the reviewer's note
 	// customer-visible (the app also hides it once the deposit is credited).
@@ -1267,10 +1267,9 @@ type WithdrawalDetail struct {
 
 // customerVisibleRemark is upstream's reviewer note as the Longbridge app
 // shows it to the customer: trimmed, and only when it is marked
-// customer-visible and the state is known and is not credited (a missing
-// state could be a credited one); "" otherwise.
+// customer-visible and the deposit is not credited; "" otherwise.
 func customerVisibleRemark(remark string, visible bool, state DepositState) string {
-	if !visible || state == DepositStateUnknown || state == DepositStateCredited {
+	if !visible || state == DepositStateCredited {
 		return ""
 	}
 	return strings.TrimSpace(remark)
