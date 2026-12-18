@@ -275,15 +275,16 @@ func (c *AssetContext) Withdrawals(ctx context.Context, params *GetWithdrawals) 
 }
 
 // DepositDetail returns one deposit record's details: unlike the list, they
-// carry the reviewer's note (InternalRemark, shown to the customer only when
-// ClientToSeeRemark is set and it was not credited; see
-// DepositDetail.CustomerVisibleRemark), the receiving and paying banks and the
-// fee. id is
-// a Deposit's ID from Deposits.
+// carry the reviewer's note as the app shows it to the customer (Remark;
+// notes meant for staff are dropped), the receiving and paying banks and the
+// fee. id is a Deposit's ID from Deposits.
 //
-// An empty id fails before any request, and an id the account has no record
-// of fails, with an *http.ApiError of code http.CodeInvalidArgument or
-// http.CodeRecordNotFound.
+// An empty id fails before any request with an *http.ApiError of code
+// http.CodeInvalidArgument. An id the account has no record of usually fails
+// with upstream's own error code (203501 here, 2031000 for a withdrawal),
+// which reads like a server error and which a real server error can also
+// return, so do not treat it as proof that the record does not exist; an
+// empty record from upstream fails with http.CodeRecordNotFound.
 //
 // Path: GET /v1/account/deposits/{id}. AP accounts only.
 func (c *AssetContext) DepositDetail(ctx context.Context, id string) (*DepositDetail, error) {

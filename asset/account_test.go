@@ -1123,7 +1123,7 @@ func TestDepositDetail(t *testing.T) {
 	if req.URL.Path != "/v1/account/deposits/2275166" {
 		t.Errorf("request = %s", req.URL)
 	}
-	if d.ID != "2275166" || d.StateCode != DepositStateRejected || d.InternalRemark != "名字不符" || !d.ClientToSeeRemark ||
+	if d.ID != "2275166" || d.StateCode != DepositStateRejected || d.Remark != "名字不符" || !d.ClientToSeeRemark ||
 		d.AccountAt.Unix() != 1785917000 || d.VoucherCount != 1 || len(d.ModifyFields) != 1 || d.NeedModifyFieldType != 1 {
 		t.Errorf("deposit detail = %+v", d)
 	}
@@ -1195,19 +1195,28 @@ func TestDetailEmptyIDIsRefusedBeforeAnyRequest(t *testing.T) {
 	}
 }
 
-func TestDepositCustomerVisibleRemark(t *testing.T) {
+func TestDepositRemarkFollowsTheApp(t *testing.T) {
 	for _, tc := range []struct {
-		d    DepositDetail
-		want string
+		remark  string
+		visible bool
+		state   DepositState
+		want    string
 	}{
-		{DepositDetail{InternalRemark: " 名字不符 ", ClientToSeeRemark: true, StateCode: DepositStateRejected}, "名字不符"},
-		{DepositDetail{InternalRemark: "internal", ClientToSeeRemark: false, StateCode: DepositStateRejected}, ""},
-		{DepositDetail{InternalRemark: "old note", ClientToSeeRemark: true, StateCode: DepositStateCredited}, ""},
-		{DepositDetail{InternalRemark: "  ", ClientToSeeRemark: true, StateCode: DepositStateRejected}, ""},
+		{" 名字不符 ", true, DepositStateRejected, "名字不符"},
+		{"internal", false, DepositStateRejected, ""},
+		{"old note", true, DepositStateCredited, ""},
+		{"  ", true, DepositStateRejected, ""},
+		{"no state", true, DepositStateUnknown, ""},
+		{"r", true, DepositState(42), "r"},
 	} {
-		if got := tc.d.CustomerVisibleRemark(); got != tc.want {
-			t.Errorf("CustomerVisibleRemark(%+v) = %q, want %q", tc.d, got, tc.want)
+		if got := customerVisibleRemark(tc.remark, tc.visible, tc.state); got != tc.want {
+			t.Errorf("customerVisibleRemark(%q, %v, %d) = %q, want %q",
+				tc.remark, tc.visible, tc.state, got, tc.want)
 		}
+	}
+	d := toDepositDetail(&jsontypes.DepositDetail{Remark: "staff only", ClientToSeeRemark: false})
+	if out, _ := json.Marshal(d); strings.Contains(string(out), "staff only") {
+		t.Errorf("a staff-only note leaked when marshalling: %s", out)
 	}
 }
 

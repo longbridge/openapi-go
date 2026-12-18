@@ -1132,10 +1132,10 @@ type GetWithdrawals struct {
 // DepositDetail is one deposit record's details, from DepositDetail.
 // Receipt images are not modelled; only their number is (VoucherCount).
 //
-// InternalRemark is the reviewer's note (for example why a deposit was
-// rejected). The Longbridge app shows it to the customer only when
-// ClientToSeeRemark is set and the deposit was not credited;
-// CustomerVisibleRemark applies that rule. The correction-request template
+// Remark is the reviewer's note (for example why a deposit was rejected)
+// only as the Longbridge app shows it to the customer: upstream also returns
+// notes meant for staff, and those are dropped during conversion, so the
+// record never carries them. The correction-request template
 // (upstream modify_template, which may carry the holder's name) is not
 // modelled.
 type DepositDetail struct {
@@ -1157,11 +1157,13 @@ type DepositDetail struct {
 	StateCode DepositState `json:"state_code"`
 	// SubStateCode is the upstream sub_state_code, -1 when absent.
 	SubStateCode int32 `json:"sub_state_code"`
-	// InternalRemark is the reviewer's internal note (upstream "remark"),
-	// returned whether or not the customer may see it: do not show it to a
-	// customer directly; use CustomerVisibleRemark.
-	InternalRemark string `json:"internal_remark"`
-	// ClientToSeeRemark reports whether Remark may be shown to the customer.
+	// Remark is the reviewer's note, trimmed, as the Longbridge app shows it
+	// to the customer: set only when upstream marks it customer-visible
+	// (ClientToSeeRemark), the state is known and is not credited, and the
+	// note is not blank; "" otherwise.
+	Remark string `json:"remark,omitempty"`
+	// ClientToSeeRemark reports whether upstream marks the reviewer's note
+	// customer-visible (the app also hides it once the deposit is credited).
 	ClientToSeeRemark     bool   `json:"client_to_see_remark"`
 	BankOperationTypeID   string `json:"bank_operation_type_id"`
 	BankOperationTypeName string `json:"bank_operation_type_name"`
@@ -1263,13 +1265,13 @@ type WithdrawalDetail struct {
 	Progress []*WithdrawalProgressStep `json:"progress"`
 }
 
-// CustomerVisibleRemark returns the reviewer's note as the Longbridge app
-// shows it to the customer: InternalRemark, trimmed, when ClientToSeeRemark is set,
-// the deposit was not credited and the note is not blank; "" otherwise.
-func (d *DepositDetail) CustomerVisibleRemark() string {
-	remark := strings.TrimSpace(d.InternalRemark)
-	if !d.ClientToSeeRemark || d.StateCode == DepositStateCredited {
+// customerVisibleRemark is upstream's reviewer note as the Longbridge app
+// shows it to the customer: trimmed, and only when it is marked
+// customer-visible and the state is known and is not credited (a missing
+// state could be a credited one); "" otherwise.
+func customerVisibleRemark(remark string, visible bool, state DepositState) string {
+	if !visible || state == DepositStateUnknown || state == DepositStateCredited {
 		return ""
 	}
-	return remark
+	return strings.TrimSpace(remark)
 }
