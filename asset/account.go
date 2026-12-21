@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/longbridge/openapi-go/asset/jsontypes"
+	httplib "github.com/longbridge/openapi-go/http"
 )
 
 // The account endpoints below are served by the AP (Asia-Pacific) data center
@@ -271,6 +272,98 @@ func (c *AssetContext) Withdrawals(ctx context.Context, params *GetWithdrawals) 
 		out.List = append(out.List, toWithdrawal(&resp.List[i]))
 	}
 	return out, nil
+}
+
+// DepositDetail returns one deposit record's details: unlike the list, they
+// carry the reviewer's note as the app shows it to the customer (Remark;
+// notes meant for staff are dropped), the receiving and paying banks and the
+// fee. id is a Deposit's ID from Deposits.
+//
+// An empty id fails before any request with an *http.ApiError of code
+// http.CodeInvalidArgument. An id the account has no record of usually fails
+// with upstream's own error code (203501 here, 2031000 for a withdrawal),
+// which reads like a server error and which a real server error can also
+// return, so do not treat it as proof that the record does not exist; an
+// empty record from upstream fails with http.CodeRecordNotFound.
+//
+// Path: GET /v1/account/deposits/{id}. AP accounts only.
+func (c *AssetContext) DepositDetail(ctx context.Context, id string) (*DepositDetail, error) {
+	id, err := recordID(id)
+	if err != nil {
+		return nil, err
+	}
+	var resp jsontypes.DepositDetail
+	if err := c.getForAccount(ctx, pathDeposits+"/"+escapeRecordID(id), nil, &resp); err != nil {
+		return nil, err
+	}
+	if isUnsetID(string(resp.ID)) {
+		return nil, recordNotFound("deposit", id)
+	}
+	return toDepositDetail(&resp), nil
+}
+
+// WithdrawalDetail returns one withdrawal record's details: unlike the list,
+// they carry the notes shown to the customer (AdminRemark, StatementRemark),
+// the receiving bank and the progress steps. id is a Withdrawal's ID from
+// Withdrawals. Errors as for DepositDetail.
+//
+// Path: GET /v1/account/withdrawals/{id}. AP accounts only.
+func (c *AssetContext) WithdrawalDetail(ctx context.Context, id string) (*WithdrawalDetail, error) {
+	id, err := recordID(id)
+	if err != nil {
+		return nil, err
+	}
+	var resp jsontypes.WithdrawalDetail
+	if err := c.getForAccount(ctx, pathWithdrawals+"/"+escapeRecordID(id), nil, &resp); err != nil {
+		return nil, err
+	}
+	if isUnsetID(string(resp.ID)) {
+		return nil, recordNotFound("withdrawal", id)
+	}
+	return toWithdrawalDetail(&resp), nil
+}
+
+// recordID trims a detail record ID; an empty one is refused before any
+// request with an *http.ApiError of code http.CodeInvalidArgument.
+func recordID(id string) (string, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return "", &httplib.ApiError{Code: httplib.CodeInvalidArgument, Message: "id must not be empty"}
+	}
+	return id, nil
+}
+
+// isUnsetID reports whether a detail's id means "no record": empty, or the 0
+// a server emitting unset fields sends for an unset int64.
+func isUnsetID(id string) bool {
+	id = strings.TrimSpace(id)
+	return id == "" || id == "0"
+}
+
+// recordNotFound is the error for a detail request answered with an empty
+// record: an *http.ApiError of code http.CodeRecordNotFound.
+func recordNotFound(what, id string) error {
+	return &httplib.ApiError{
+		Code:    httplib.CodeRecordNotFound,
+		Message: fmt.Sprintf("no %s record with id %q on this account; use an id from the %s list", what, id, what),
+	}
+}
+
+// escapeRecordID percent-encodes every byte of id except ASCII letters,
+// digits, '-' and '_', so a record ID always stays one path segment ("../x"
+// cannot reach another route).
+func escapeRecordID(id string) string {
+	var b strings.Builder
+	for i := 0; i < len(id); i++ {
+		ch := id[i]
+		switch {
+		case ch >= 'a' && ch <= 'z', ch >= 'A' && ch <= 'Z', ch >= '0' && ch <= '9', ch == '-', ch == '_':
+			b.WriteByte(ch)
+		default:
+			fmt.Fprintf(&b, "%%%02X", ch)
+		}
+	}
+	return b.String()
 }
 
 // setUnix sets key to t as unix seconds when t is not zero.
