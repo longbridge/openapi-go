@@ -26,7 +26,8 @@ func seg(s string) string {
 // standard alphabet and padding.
 const StdPaddedFiller = `"x":"????"`
 
-// Refused are tokens of Longbridge Hong Kong accounts, by case name.
+// Refused are tokens of Longbridge Hong Kong accounts, by case name: Hong
+// Kong channels, and paper-trading channels on the "longbridge" app.
 func Refused() map[string]string {
 	return map[string]string{
 		"ac lb":                   Token(`{"ac":"lb"}`),
@@ -39,18 +40,28 @@ func Refused() map[string]string {
 		"non-JWT":                 "plain_access_token",
 		"std padded payload lb":   StdPaddedToken(`{"ac":"lb",` + StdPaddedFiller + `}`),
 		"hk_m_ prefixed token lb": "hk_m_" + Token(`{"ac":"lb"}`),
+		"hk paper trading (sub)":  Token(`{"sub":"{\"account_channel\":\"lb_papertrading\",\"app_id\":\"longbridge\"}"}`),
+		"hk paper trading mixed case": Token(
+			`{"sub":"{\"account_channel\":\"LB_PaperTrading\",\"app_id\":\" Longbridge \"}"}`),
+		"hk paper trading top-level app_id": Token(`{"ac":"lb_papertrading","app_id":"longbridge"}`),
+		"hk paper trading sub app_id wins":  Token(`{"sub":"{\"account_channel\":\"lb_papertrading\",\"app_id\":\"longbridge\"}","app_id":"longbridge_sg"}`),
 	}
 }
 
-// Allowed are tokens of accounts outside Hong Kong, by case name.
+// Allowed are tokens of accounts outside Hong Kong, by case name, including
+// paper-trading tokens of other apps or naming no app id.
 func Allowed() map[string]string {
 	return map[string]string{
-		"lb_sg":                    Token(`{"ac":"lb_sg"}`),
-		"lbsg":                     Token(`{"ac":"lbsg"}`),
-		"lbus":                     Token(`{"ac":"lbus"}`),
-		"lb_us":                    Token(`{"ac":"lb_us"}`),
-		"us_lb_apex":               Token(`{"ac":"us_lb_apex"}`),
-		"lb_papertrading":          Token(`{"ac":"lb_papertrading"}`),
+		"lb_sg":            Token(`{"ac":"lb_sg"}`),
+		"lbsg":             Token(`{"ac":"lbsg"}`),
+		"lbus":             Token(`{"ac":"lbus"}`),
+		"lb_us":            Token(`{"ac":"lb_us"}`),
+		"us_lb_apex":       Token(`{"ac":"us_lb_apex"}`),
+		"lb_papertrading":  Token(`{"ac":"lb_papertrading"}`),
+		"sg paper trading": Token(`{"sub":"{\"account_channel\":\"lb_papertrading\",\"app_id\":\"longbridge_sg\"}"}`),
+		"sg paper trading sub app_id wins": Token(
+			`{"sub":"{\"account_channel\":\"lb_papertrading\",\"app_id\":\"longbridge_sg\"}","app_id":"longbridge"}`),
+		"lb_sg on longbridge app":  Token(`{"sub":"{\"account_channel\":\"lb_sg\",\"app_id\":\"longbridge\"}"}`),
 		"std padded payload lb_sg": StdPaddedToken(`{"ac":"lb_sg",` + StdPaddedFiller + `}`),
 		"hk_m_ prefixed lb_sg":     "hk_m_" + Token(`{"ac":"lb_sg"}`),
 	}

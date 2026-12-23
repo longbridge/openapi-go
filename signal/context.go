@@ -47,10 +47,12 @@ func NewFromEnv() (*SignalContext, error) {
 
 // Signals queries signals, filtered by symbol, strategy, catalyst and time range.
 //
-// Signals are not available for Longbridge Hong Kong accounts: when the access
-// token's account channel is "lb" or "lb_hk", names no channel, or cannot be
-// decoded, the call returns *http.HongKongRestrictedError without sending the
-// request. The underlying http.Client also refuses every /v1/signals path for
+// Signals are not available for Longbridge Hong Kong accounts (see
+// http.IsHongKongAccount): when the access token's account channel is "lb" or
+// "lb_hk", names no channel, or cannot be decoded, or when the channel is a
+// paper-trading one (e.g. "lb_papertrading") on a token issued to the
+// "longbridge" app, the call returns *http.HongKongRestrictedError without
+// sending the request. The underlying http.Client also refuses every /v1/signals path for
 // those accounts, so calling it through Client.Get is refused as well.
 //
 // Path: GET /v1/signals
