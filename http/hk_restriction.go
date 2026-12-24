@@ -60,6 +60,9 @@ func (e *InvalidRequestPathError) Error() string {
 // member's paper-trading account has channel "lb_papertrading". Use
 // IsHongKongAccount, which also takes the token's app id, to decide whether
 // an account is a Hong Kong account.
+//
+// Deprecated: Use IsHongKongAccount, which also covers Hong Kong paper-trading
+// accounts.
 func IsHongKongAccountChannel(channel string) bool {
 	ch := strings.TrimSpace(channel)
 	return ch == "" || strings.EqualFold(ch, "lb") || strings.EqualFold(ch, "lb_hk")
