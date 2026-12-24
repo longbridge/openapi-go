@@ -52,8 +52,9 @@ func NewFromEnv() (*SignalContext, error) {
 // "lb_hk", names no channel, or cannot be decoded, or when the channel is a
 // paper-trading one (e.g. "lb_papertrading") on a token issued to the
 // "longbridge" app, the call returns *http.HongKongRestrictedError without
-// sending the request. The underlying http.Client also refuses every /v1/signals path for
-// those accounts, so calling it through Client.Get is refused as well.
+// sending the request. The underlying http.Client also refuses every
+// /v1/signals path for those accounts, so calling it through Client.Get is
+// refused as well.
 //
 // Path: GET /v1/signals
 func (c *SignalContext) Signals(ctx context.Context, opts *SignalsOptions) (*SignalsResponse, error) {
