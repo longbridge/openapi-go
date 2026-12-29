@@ -11,7 +11,7 @@ import (
 const signalsRefusedMessage = "signals are not available for this account. There is no alternative; do not retry."
 
 // HongKongRestrictedError is returned, before any request is sent, when a
-// Longbridge Hong Kong account (see IsHongKongAccountChannel) calls a signal
+// Longbridge Hong Kong account (see IsHongKongAccount) calls a signal
 // API: GET /v1/signals or /v1/signals/{signal_id}, whether through
 // signal.SignalContext or directly through Client.Get, Call or CallSSE.
 type HongKongRestrictedError struct {
@@ -22,6 +22,9 @@ type HongKongRestrictedError struct {
 	// AccountChannel is the account channel read from the access token: "" when
 	// the token is not a decodable JWT, "lb" when it names no channel.
 	AccountChannel string
+	// AppID is the app id read from the access token (see Client.AppIDCtx):
+	// "" when the token names none or is not a decodable JWT.
+	AppID string
 }
 
 // Error returns "signals are not available for this account. There is no
@@ -47,14 +50,44 @@ func (e *InvalidRequestPathError) Error() string {
 }
 
 // IsHongKongAccountChannel reports whether an account channel, as returned by
-// Client.AccountChannelCtx, belongs to a Longbridge Hong Kong account: "lb" or
+// Client.AccountChannelCtx, is a Longbridge Hong Kong channel: "lb" or
 // "lb_hk" (case-insensitive, surrounding spaces ignored). "" (the token is
 // not a decodable JWT) counts as Hong Kong too; a decodable JWT that names no
 // channel already reads as "lb". Every other channel ("lb_papertrading",
-// "lb_sg", "lbus", ...) is not Hong Kong.
+// "lb_sg", "lbus", ...) is not a Hong Kong channel.
+//
+// The channel alone does not identify every Hong Kong account: a Hong Kong
+// member's paper-trading account has channel "lb_papertrading". Use
+// IsHongKongAccount, which also takes the token's app id, to decide whether
+// an account is a Hong Kong account.
+//
+// Deprecated: Use IsHongKongAccount, which also covers Hong Kong paper-trading
+// accounts.
 func IsHongKongAccountChannel(channel string) bool {
 	ch := strings.TrimSpace(channel)
 	return ch == "" || strings.EqualFold(ch, "lb") || strings.EqualFold(ch, "lb_hk")
+}
+
+// hongKongAppID is the app id of tokens issued to the Longbridge Hong Kong
+// app.
+const hongKongAppID = "longbridge"
+
+// IsHongKongAccount reports whether an account, given its account channel (as
+// returned by Client.AccountChannelCtx) and its token's app id (as returned
+// by Client.AppIDCtx), is a Longbridge Hong Kong account. It is when
+// IsHongKongAccountChannel(channel) holds, or when the channel contains
+// "papertrading" and the app id is "longbridge" (both case-insensitive,
+// surrounding spaces ignored): a Hong Kong member's paper-trading account.
+// Paper-trading accounts of other apps (e.g. app id "longbridge_sg"), and
+// paper-trading tokens that name no app id (API-key tokens), are not Hong
+// Kong accounts, nor are real accounts of other channels on the "longbridge"
+// app (e.g. "lb_sg").
+func IsHongKongAccount(channel, appID string) bool {
+	if IsHongKongAccountChannel(channel) {
+		return true
+	}
+	ch := strings.ToLower(strings.TrimSpace(channel))
+	return strings.Contains(ch, "papertrading") && strings.EqualFold(strings.TrimSpace(appID), hongKongAppID)
 }
 
 // signalsPrefix is the path of the signal APIs refused to Hong Kong accounts.
@@ -153,18 +186,21 @@ func unhex(c byte) byte {
 
 // CheckSignalsAllowedCtx returns *HongKongRestrictedError (with path as its
 // Path) when the current session is a Longbridge Hong Kong account (see
-// IsHongKongAccountChannel), whatever the path, and nil otherwise. An error
-// from obtaining an OAuth session's token is returned as is. signal.SignalContext
-// calls it before every signal request; Call and CallSSE call it for every
-// path that isSignalsPath matches, and for every request whose built URL is a
-// signal path (see checkRequestURL).
+// IsHongKongAccount, applied to the account channel and app id read from the
+// access token as by AccountChannelCtx and AppIDCtx), whatever the path, and
+// nil otherwise. An error from obtaining an OAuth session's token is returned
+// as is. signal.SignalContext calls it before every signal request; Call and
+// CallSSE call it for every path that isSignalsPath matches, and for every
+// request whose built URL is a signal path (see checkRequestURL).
 func (c *Client) CheckSignalsAllowedCtx(ctx context.Context, path string) error {
-	channel, err := c.AccountChannelCtx(ctx)
+	token, err := c.accessTokenCtx(ctx)
 	if err != nil {
 		return err
 	}
-	if IsHongKongAccountChannel(channel) {
-		return &HongKongRestrictedError{Path: path, AccountChannel: channel}
+	channel := accountChannelFromToken(token)
+	appID := appIDFromToken(token)
+	if IsHongKongAccount(channel, appID) {
+		return &HongKongRestrictedError{Path: path, AccountChannel: channel, AppID: appID}
 	}
 	return nil
 }

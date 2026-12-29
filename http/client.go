@@ -361,7 +361,7 @@ func decodeAPIResponse(httpResp *nhttp.Response, rb []byte) (*apiResponse, error
 
 // Call will send request with signature to http server.
 //
-// A Longbridge Hong Kong account (see IsHongKongAccountChannel) calling
+// A Longbridge Hong Kong account (see IsHongKongAccount) calling
 // /v1/signals or a path under it gets *HongKongRestrictedError without the
 // request being sent; Get, Post, Put, Delete and CallSSE apply the same rule.
 // The rule is applied both to path as passed and to the URL actually built
