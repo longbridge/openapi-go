@@ -1,10 +1,15 @@
 # Changelog
 
-## [Unreleased]
+## [v0.35.0] - 2026-12-29
 
 ### Added
 
+- **`trade.OutsideRTHPreMarketAndOvernight`** (`PRE_MARKET_AND_OVERNIGHT`) — option pre-market plus overnight; accepted by `SubmitOrder` (`OutsideRTH`) and returned by the order queries (today orders, history orders, order detail).
 - **`http.IsHongKongAccount(channel, appID)`**, **`Client.AppIDCtx(ctx)`** and **`HongKongRestrictedError.AppID`** — the Hong Kong account rule including paper-trading accounts on the Hong Kong app, the token's app id (read as `AccountChannelCtx` reads the channel), and the app id a refusal was decided on.
+
+### Changed
+
+- **`trade.OutsideRTHOptionPreMarket`**'s comment now reads "Option pre-market" instead of "Overnight option", matching the API docs; the value is unchanged.
 
 ### Fixed
 
