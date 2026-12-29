@@ -90,11 +90,12 @@ const (
 	OrderDelayedNotReported OrderStatus = "DelayedNotReported"
 
 	// Outside RTH
-	OutsideRTHOnly            OutsideRTH = "RTH_ONLY"          // Regular trading hour only
-	OutsideRTHAny             OutsideRTH = "ANY_TIME"          // Any time
-	OutsideRTHOvernight       OutsideRTH = "OVERNIGHT"         // Overnight
-	OutsideRTHOptionPreMarket OutsideRTH = "OPTION_PRE_MARKET" // Overnight option
-	OutsideRTHUnknown         OutsideRTH = "UnknownOutsideRth" // Default is UnknownOutsideRth when the order is not a US stock
+	OutsideRTHOnly                  OutsideRTH = "RTH_ONLY"                 // Regular trading hour only
+	OutsideRTHAny                   OutsideRTH = "ANY_TIME"                 // Any time
+	OutsideRTHOvernight             OutsideRTH = "OVERNIGHT"                // Overnight
+	OutsideRTHOptionPreMarket       OutsideRTH = "OPTION_PRE_MARKET"        // Option pre-market
+	OutsideRTHPreMarketAndOvernight OutsideRTH = "PRE_MARKET_AND_OVERNIGHT" // Option pre-market and overnight
+	OutsideRTHUnknown               OutsideRTH = "UnknownOutsideRth"        // Default is UnknownOutsideRth when the order is not a US stock
 
 	// Order tag
 	OrderTagNormal   OrderTag = "Normal" // Normal Order
