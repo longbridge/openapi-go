@@ -33,6 +33,86 @@ func TestIsHongKongAccountChannel(t *testing.T) {
 	}
 }
 
+func TestIsHongKongAccount(t *testing.T) {
+	for _, tc := range []struct {
+		channel, appID string
+		want           bool
+	}{
+		{"", "", true},
+		{"lb", "", true},
+		{" lb_hk ", "longbridge_sg", true},
+		{"lb_papertrading", "longbridge", true},
+		{"LB_PaperTrading", " Longbridge ", true},
+		{" lb_papertrading ", "LONGBRIDGE", true},
+		{"lb_papertrading", "longbridge_sg", false},
+		{"lb_papertrading", "", false},
+		{"lb_papertrading", "longbridge-x", false},
+		{"lb_sg", "longbridge", false},
+		{"lbus", "longbridge", false},
+		{"lb_sg", "", false},
+	} {
+		if got := IsHongKongAccount(tc.channel, tc.appID); got != tc.want {
+			t.Errorf("IsHongKongAccount(%q, %q) = %v, want %v", tc.channel, tc.appID, got, tc.want)
+		}
+	}
+}
+
+func TestAppIDFromToken(t *testing.T) {
+	for name, tc := range map[string]struct {
+		token, want string
+	}{
+		"sub":               {testjwt.Token(`{"sub":"{\"account_channel\":\"lb_papertrading\",\"app_id\":\"longbridge\"}"}`), "longbridge"},
+		"sub trimmed":       {testjwt.Token(`{"sub":"{\"app_id\":\" Longbridge \"}"}`), "Longbridge"},
+		"top-level":         {testjwt.Token(`{"ac":"lb_papertrading","app_id":"longbridge"}`), "longbridge"},
+		"sub wins":          {testjwt.Token(`{"sub":"{\"app_id\":\"longbridge_sg\"}","app_id":"longbridge"}`), "longbridge_sg"},
+		"empty sub skipped": {testjwt.Token(`{"sub":"{\"app_id\":\" \"}","app_id":"longbridge"}`), "longbridge"},
+		"non-JSON sub":      {testjwt.Token(`{"sub":"12345","app_id":"longbridge"}`), "longbridge"},
+		"non-string":        {testjwt.Token(`{"sub":"{\"app_id\":1}","app_id":2}`), ""},
+		"api key token":     {testjwt.Token(`{"ac":"lb_papertrading","aaid":1}`), ""},
+		"non-JWT":           {"plain_access_token", ""},
+		"bearer prefix":     {"Bearer " + testjwt.Token(`{"app_id":"longbridge"}`), "longbridge"},
+	} {
+		if got := appIDFromToken(tc.token); got != tc.want {
+			t.Errorf("%s: appIDFromToken = %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestCheckSignalsAllowedHongKongPaperTrading(t *testing.T) {
+	ctx := context.Background()
+	tok := testjwt.Token(`{"sub":"{\"account_channel\":\"lb_papertrading\",\"app_id\":\"longbridge\"}"}`)
+	for _, cc := range newCountingClients(t, tok) {
+		err := cc.c.CheckSignalsAllowedCtx(ctx, "/v1/signals")
+		var hk *HongKongRestrictedError
+		if !errors.As(err, &hk) {
+			t.Fatalf("%s: CheckSignalsAllowedCtx err = %v, want *HongKongRestrictedError", cc.name, err)
+		}
+		if hk.AccountChannel != "lb_papertrading" || hk.AppID != "longbridge" || hk.Path != "/v1/signals" {
+			t.Errorf("%s: error = %+v", cc.name, hk)
+		}
+		if err := cc.c.Get(ctx, "/v1/signals/sign_1", nil, nil); !errors.As(err, &hk) {
+			t.Errorf("%s: Get err = %v, want *HongKongRestrictedError", cc.name, err)
+		}
+		if n := atomic.LoadInt32(cc.hits); n != 0 {
+			t.Errorf("%s: %d requests sent, want 0", cc.name, n)
+		}
+		ch, err := cc.c.AccountChannelCtx(ctx)
+		if err != nil || ch != "lb_papertrading" {
+			t.Errorf("%s: AccountChannelCtx = %q, %v", cc.name, ch, err)
+		}
+		id, err := cc.c.AppIDCtx(ctx)
+		if err != nil || id != "longbridge" {
+			t.Errorf("%s: AppIDCtx = %q, %v", cc.name, id, err)
+		}
+	}
+	sg := testjwt.Token(`{"sub":"{\"account_channel\":\"lb_papertrading\",\"app_id\":\"longbridge_sg\"}"}`)
+	for _, cc := range newCountingClients(t, sg) {
+		if err := cc.c.CheckSignalsAllowedCtx(ctx, "/v1/signals"); err != nil {
+			t.Errorf("%s: sg paper trading: CheckSignalsAllowedCtx = %v, want nil", cc.name, err)
+		}
+	}
+}
+
 func TestAccountChannelLenientBase64(t *testing.T) {
 	tok := testjwt.StdPaddedToken(`{"ac":"lb_sg",` + testjwt.StdPaddedFiller + `}`)
 	payload := strings.Split(tok, ".")[1]

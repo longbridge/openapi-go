@@ -616,3 +616,113 @@ func toWithdrawal(w *jsontypes.Withdrawal) *Withdrawal {
 		AccountChannel:     string(w.AccountChannel),
 	}
 }
+
+// detailDepositState is a deposit detail's state: a missing or null
+// state_code is protobuf's zero value, DepositStateProcessing (upstream may
+// leave zero values out); one that is not a code is DepositStateUnknown.
+func detailDepositState(c *jsontypes.FlexCode) DepositState {
+	if c == nil {
+		return DepositStateProcessing
+	}
+	return DepositState(code(*c))
+}
+
+func toDepositDetail(d *jsontypes.DepositDetail) *DepositDetail {
+	return &DepositDetail{
+		ID:               string(d.ID),
+		OrderID:          string(d.OrderID),
+		BillID:           string(d.BillID),
+		CreatedAt:        parseTime(d.CreatedAt),
+		UpdatedAt:        parseTime(d.UpdatedAt),
+		AccountAt:        parseTime(d.AccountAt),
+		Currency:         string(d.Currency),
+		Amount:           string(d.Amount),
+		ReceivableAmount: string(d.ReceivableAmount),
+		Fee:              string(d.Fee),
+		State:            string(d.State),
+		StateCode:        detailDepositState(d.StateCode),
+		SubStateCode:     code(d.SubStateCode),
+		Remark: customerVisibleRemark(string(d.Remark), bool(d.ClientToSeeRemark),
+			detailDepositState(d.StateCode)),
+		ClientToSeeRemark:     bool(d.ClientToSeeRemark),
+		BankOperationTypeID:   string(d.BankOperationTypeID),
+		BankOperationTypeName: string(d.BankOperationTypeName),
+		ReferenceNo:           string(d.ReferenceNo),
+		ChannelSerialNo:       string(d.ChannelSerialNo),
+		CanCancel:             bool(d.CanCancel),
+		CanReminder:           bool(d.CanReminder),
+		AccountChannel:        string(d.AccountChannel),
+		AccountNo:             string(d.AccountNo),
+		LbBankName:            string(d.LbBankName),
+		LbBankAccount:         string(d.LbBankAccount),
+		LbBankCode:            string(d.LbBankCode),
+		LbBankAddr:            string(d.LbBankAddr),
+		LbBankUserName:        string(d.LbBankUserName),
+		FpsAccount:            string(d.FpsAccount),
+		ToBankID:              string(d.ToBankID),
+		ToBankName:            string(d.ToBankName),
+		UserBankName:          string(d.UserBankName),
+		UserBankAccount:       string(d.UserBankAccount),
+		UserBankSwiftCode:     string(d.UserBankSwiftCode),
+		UserCardID:            string(d.UserCardID),
+		AntUserBankName:       string(d.AntUserBankName),
+		ModifyFields:          []string(d.ModifyFields),
+		NeedModifyFieldType:   code(d.NeedModifyFieldType),
+		VoucherCount:          int64(d.Vouchers),
+	}
+}
+
+func toWithdrawalDetail(w *jsontypes.WithdrawalDetail) *WithdrawalDetail {
+	out := &WithdrawalDetail{
+		ID:                string(w.ID),
+		OrderID:           string(w.OrderID),
+		ExternalOrderNo:   string(w.ExternalOrderNo),
+		CreatedAt:         parseTime(w.CreatedAt),
+		UpdatedAt:         parseTime(w.UpdatedAt),
+		Currency:          string(w.Currency),
+		Amount:            string(w.Amount),
+		Fee:               string(w.Fee),
+		MmfFee:            string(w.MmfFee),
+		Settlement:        string(w.Settlement),
+		StateCode:         WithdrawalState(code(w.State)),
+		StateDescription:  string(w.StateDescription),
+		AdminRemark:       string(w.AdminRemark),
+		StatementRemark:   string(w.StatementRemark),
+		ApplyType:         code(w.ApplyType),
+		PaymentMethod:     string(w.PaymentMethod),
+		AccountChannel:    string(w.AccountChannel),
+		SecuritiesAccount: string(w.SecuritiesAccount),
+		CardID:            string(w.CardID),
+		Bank:              string(w.Bank),
+		BankEn:            string(w.BankEn),
+		Account:           string(w.Account),
+		SwiftCode:         string(w.SwiftCode),
+		CanEditAddress:    bool(w.CanEditAddress),
+		CanEditCard:       bool(w.CanEditCard),
+		Progress:          make([]*WithdrawalProgressStep, 0, len(w.Items)),
+	}
+	for i := range w.Items {
+		item := &w.Items[i]
+		step := &WithdrawalProgressStep{
+			Node:         string(item.Node),
+			Phase:        string(item.Phase),
+			Title:        string(item.Title),
+			Desc:         string(item.Desc),
+			State:        code(item.State),
+			Time:         parseTime(item.Time),
+			EstimateTime: parseTime(item.EstimateTime),
+			EstimateDesc: string(item.EstimateDesc),
+			SubSteps:     make([]*WithdrawalProgressSubStep, 0, len(item.SubItems)),
+		}
+		for j := range item.SubItems {
+			sub := &item.SubItems[j]
+			step.SubSteps = append(step.SubSteps, &WithdrawalProgressSubStep{
+				Node:  string(sub.Node),
+				Title: string(sub.Title),
+				Time:  parseTime(sub.Time),
+			})
+		}
+		out.Progress = append(out.Progress, step)
+	}
+	return out
+}

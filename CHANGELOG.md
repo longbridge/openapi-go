@@ -6,6 +6,31 @@
 
 - **Trade: estimate multi-leg option trading info** — new `trade.TradeContext.EstimateMultiLegAvailableQuantity` (`POST /v1/trade/estimate/multileg`, ports longbridge/openapi) estimating a US option combination strategy's maximum tradable quantity and margin impact before submitting. Takes `Side`, `OrderType` (`OrderTypeLO` or `OrderTypeMO` only; the server rejects any other order type), `SubmittedQuantity`, `Strategy` (`MultiLegStrategy`), the combination `Legs` (each an `EstimateMultiLegOrderLeg` — symbol plus a reserved `Side`), and an optional `SubmittedPrice`; returns `MaxOpenQty`, `UnitMargin`, `InitialMarginChange` and `MaintenanceMarginChange` as `decimal.Decimal`. Because the request carries a legs array it is a POST with a JSON body, unlike the scalar single-leg `EstimateMaxPurchaseQuantity` (a GET).
 
+## [v0.35.0] - 2026-12-29
+
+### Added
+
+- **`trade.OutsideRTHPreMarketAndOvernight`** (`PRE_MARKET_AND_OVERNIGHT`) — option pre-market plus overnight; accepted by `SubmitOrder` (`OutsideRTH`) and returned by the order queries (today orders, history orders, order detail).
+- **`http.IsHongKongAccount(channel, appID)`**, **`Client.AppIDCtx(ctx)`** and **`HongKongRestrictedError.AppID`** — the Hong Kong account rule including paper-trading accounts on the Hong Kong app, the token's app id (read as `AccountChannelCtx` reads the channel), and the app id a refusal was decided on.
+
+### Changed
+
+- **`trade.OutsideRTHOptionPreMarket`**'s comment now reads "Option pre-market" instead of "Overnight option", matching the API docs; the value is unchanged.
+
+### Fixed
+
+- **Signals are refused to Longbridge Hong Kong paper-trading accounts** — a Hong Kong member's paper-trading token carries account channel `lb_papertrading` and app id `longbridge`, so the v0.33.0 rule, which looks at the channel alone, let it reach `SignalContext.Signals`, `SignalContext.Signal` and any `http.Client` request to `/v1/signals`. An account is now a Hong Kong account when its channel is a Hong Kong one as before (`lb`, `lb_hk`, no channel, or a token that is not a decodable JWT), or when its channel contains `papertrading` and the token's app id is `longbridge` (both case-insensitive, surrounding spaces ignored); such accounts get `*http.HongKongRestrictedError` without the request being sent, as other Hong Kong accounts do. The app id is read from `app_id` inside the JSON-string `sub` claim (OAuth tokens), falling back to a top-level `app_id` claim, empty values skipped. Paper-trading accounts of other apps (e.g. `longbridge_sg`), paper-trading tokens that name no app id (API-key tokens), and real accounts of other channels on the `longbridge` app (e.g. `lb_sg`) are still unaffected. New in `http`: `IsHongKongAccount(channel, appID)` (the rule above), `Client.AppIDCtx(ctx)` (the app id, read as `AccountChannelCtx` reads the channel) and `HongKongRestrictedError.AppID`. `IsHongKongAccountChannel(channel)` keeps its meaning (the channel rule only); use `IsHongKongAccount` to decide whether an account is a Hong Kong account.
+
+### Deprecated
+
+- **`http.IsHongKongAccountChannel`** — it decides by channel alone, so it misses Hong Kong paper-trading accounts; use `http.IsHongKongAccount(channel, appID)` instead. Its behaviour is unchanged.
+
+## [v0.34.0] - 2026-12-21
+
+### Added
+
+- **Deposit and withdrawal details** — `AssetContext.DepositDetail(ctx, id)` (`GET /v1/account/deposits/{id}`) and `AssetContext.WithdrawalDetail(ctx, id)` (`GET /v1/account/withdrawals/{id}`), AP accounts only, with the new types `DepositDetail`, `WithdrawalDetail`, `WithdrawalProgressStep` and `WithdrawalProgressSubStep`. Unlike the lists, the details carry the notes as the Longbridge app shows them to the customer: a deposit's `Remark` (the reviewer's note) and a withdrawal's `AdminRemark` / `StatementRemark`, plus the receiving and paying banks, the fee and the withdrawal's progress steps (`Progress`, each with `SubSteps`). Upstream also returns deposit notes meant for staff; they are dropped during conversion, so `DepositDetail` never carries them: `Remark` is the trimmed note only when upstream marks it customer-visible (`ClientToSeeRemark`), the deposit is not credited (a missing `state_code` is protobuf's zero value, processing), and the note is not blank. An empty id fails before any request with an `*http.ApiError` of the new SDK-local code `http.CodeInvalidArgument` (`-400001`). An id the account has no record of usually fails with upstream's own error (`203501` for a deposit, `2031000` for a withdrawal), which read like server errors and which a real server error can also return, so do not treat them as proof that the record does not exist; an empty record upstream (no id, or `0`) fails with the SDK-local `http.CodeRecordNotFound` (`-404001`). Both codes have the same values as the Rust SDK. Like the other account APIs, the payee's name and postal address are not modelled, nor is the deposit's correction-request template, nor are receipt images or the payee-card change history. The ID is percent-encoded as one path segment (every byte but ASCII letters, digits, `-` and `_`)
+
 ## [v0.33.0] - 2026-12-04
 
 ### Changed

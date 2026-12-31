@@ -1,6 +1,9 @@
 package asset
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Timestamps in the account types below are time.Time in UTC. Upstream fills
 // unset times with placeholders (0, "0", a negative value, a 1970 or 1906
@@ -1124,4 +1127,150 @@ type GetWithdrawals struct {
 	// Size is the page size; 0 defaults to 20 and values above 50 are sent
 	// as 50.
 	Size int32
+}
+
+// DepositDetail is one deposit record's details, from DepositDetail.
+// Receipt images are not modelled; only their number is (VoucherCount).
+//
+// Remark is the reviewer's note (for example why a deposit was rejected)
+// only as the Longbridge app shows it to the customer: upstream also returns
+// notes meant for staff, and those are dropped during conversion, so the
+// record never carries them. The correction-request template
+// (upstream modify_template, which may carry the holder's name) is not
+// modelled.
+type DepositDetail struct {
+	ID        string    `json:"id"`
+	OrderID   string    `json:"order_id"`
+	BillID    string    `json:"bill_id"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+	// AccountAt is when the deposit was credited (zero when not yet).
+	AccountAt time.Time `json:"account_at"`
+	Currency  string    `json:"currency"`
+	// Amount is the notified (applied) amount.
+	Amount string `json:"amount"`
+	// ReceivableAmount is the amount received ("0" when not received yet).
+	ReceivableAmount string `json:"receivable_amount"`
+	Fee              string `json:"fee"`
+	// State is the upstream state text; StateCode the typed code.
+	State     string       `json:"state"`
+	StateCode DepositState `json:"state_code"`
+	// SubStateCode is the upstream sub_state_code, -1 when absent.
+	SubStateCode int32 `json:"sub_state_code"`
+	// Remark is the reviewer's note, trimmed, as the Longbridge app shows it
+	// to the customer: set only when upstream marks it customer-visible
+	// (ClientToSeeRemark), the deposit is not credited, and the note is not
+	// blank; "" otherwise.
+	Remark string `json:"remark,omitempty"`
+	// ClientToSeeRemark reports whether upstream marks the reviewer's note
+	// customer-visible (the app also hides it once the deposit is credited).
+	ClientToSeeRemark     bool   `json:"client_to_see_remark"`
+	BankOperationTypeID   string `json:"bank_operation_type_id"`
+	BankOperationTypeName string `json:"bank_operation_type_name"`
+	ReferenceNo           string `json:"reference_no"`
+	ChannelSerialNo       string `json:"channel_serial_no"`
+	CanCancel             bool   `json:"can_cancel"`
+	CanReminder           bool   `json:"can_reminder"`
+	AccountChannel        string `json:"account_channel"`
+	AccountNo             string `json:"account_no"`
+	// LbBank* describe the receiving (Longbridge) bank account.
+	LbBankName     string `json:"lb_bank_name"`
+	LbBankAccount  string `json:"lb_bank_account"`
+	LbBankCode     string `json:"lb_bank_code"`
+	LbBankAddr     string `json:"lb_bank_addr"`
+	LbBankUserName string `json:"lb_bank_user_name"`
+	FpsAccount     string `json:"fps_account"`
+	ToBankID       string `json:"to_bank_id"`
+	ToBankName     string `json:"to_bank_name"`
+	// UserBank* and UserCardID describe the paying bank card.
+	UserBankName      string `json:"user_bank_name"`
+	UserBankAccount   string `json:"user_bank_account"`
+	UserBankSwiftCode string `json:"user_bank_swift_code"`
+	UserCardID        string `json:"user_card_id"`
+	AntUserBankName   string `json:"ant_user_bank_name"`
+	// ModifyFields and NeedModifyFieldType describe a correction the customer
+	// is asked to make, as returned upstream.
+	ModifyFields        []string `json:"modify_fields"`
+	NeedModifyFieldType int32    `json:"need_modify_field_type"`
+	// VoucherCount is the number of receipts uploaded for the deposit.
+	VoucherCount int64 `json:"voucher_count"`
+}
+
+// WithdrawalProgressSubStep is one sub-step of a withdrawal progress step.
+type WithdrawalProgressSubStep struct {
+	Node  string    `json:"node"`
+	Title string    `json:"title"`
+	Time  time.Time `json:"time"`
+}
+
+// WithdrawalProgressStep is one step of a withdrawal's progress (applied,
+// reviewed, remitted, ...).
+type WithdrawalProgressStep struct {
+	Node  string `json:"node"`
+	Phase string `json:"phase"`
+	Title string `json:"title"`
+	Desc  string `json:"desc"`
+	// State is the step's upstream state code, -1 when absent.
+	State int32     `json:"state"`
+	Time  time.Time `json:"time"`
+	// EstimateTime and EstimateDesc estimate a step that has not happened.
+	EstimateTime time.Time                    `json:"estimate_time"`
+	EstimateDesc string                       `json:"estimate_desc"`
+	SubSteps     []*WithdrawalProgressSubStep `json:"sub_steps"`
+}
+
+// WithdrawalDetail is one withdrawal record's details, from
+// WithdrawalDetail. Like the other account APIs, the payee's name and postal
+// address are left out, as is the history of payee-card changes.
+//
+// AdminRemark and StatementRemark are the notes the Longbridge app shows the
+// customer on the withdrawal's detail page.
+type WithdrawalDetail struct {
+	ID              string    `json:"id"`
+	OrderID         string    `json:"order_id"`
+	ExternalOrderNo string    `json:"external_order_no"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	Currency        string    `json:"currency"`
+	// Amount is the applied amount.
+	Amount string `json:"amount"`
+	Fee    string `json:"fee"`
+	// MmfFee is the money-market fund fee.
+	MmfFee     string `json:"mmf_fee"`
+	Settlement string `json:"settlement"`
+	// StateCode is the typed state (upstream "state"); StateDescription is
+	// the display text.
+	StateCode        WithdrawalState `json:"state_code"`
+	StateDescription string          `json:"state_description"`
+	// AdminRemark is Longbridge's note on the withdrawal.
+	AdminRemark string `json:"admin_remark"`
+	// StatementRemark is the note on the withdrawal's statement.
+	StatementRemark string `json:"statement_remark"`
+	// ApplyType is the upstream application type, -1 when absent.
+	ApplyType         int32  `json:"apply_type"`
+	PaymentMethod     string `json:"payment_method"`
+	AccountChannel    string `json:"account_channel"`
+	SecuritiesAccount string `json:"securities_account"`
+	// CardID, Bank, BankEn, Account and SwiftCode describe the receiving
+	// bank card.
+	CardID         string `json:"card_id"`
+	Bank           string `json:"bank"`
+	BankEn         string `json:"bank_en"`
+	Account        string `json:"account"`
+	SwiftCode      string `json:"swift_code"`
+	CanEditAddress bool   `json:"can_edit_address"`
+	CanEditCard    bool   `json:"can_edit_card"`
+	// Progress lists the withdrawal's progress steps in order (upstream
+	// "items").
+	Progress []*WithdrawalProgressStep `json:"progress"`
+}
+
+// customerVisibleRemark is upstream's reviewer note as the Longbridge app
+// shows it to the customer: trimmed, and only when it is marked
+// customer-visible and the deposit is not credited; "" otherwise.
+func customerVisibleRemark(remark string, visible bool, state DepositState) string {
+	if !visible || state == DepositStateCredited {
+		return ""
+	}
+	return strings.TrimSpace(remark)
 }
